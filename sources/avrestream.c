@@ -30,7 +30,6 @@
 int plugin_init(dap_config_t * a_plugin_config, char ** a_error_str)
 {
     log_it(L_NOTICE, "AVReStream Plugin version %s loaded", DAP_VERSION );
-    printf("Debug mode = %s\n", dap_config_get_item_str_default(g_config,"general","debug_mode","UNDEFINED"));
     return 0;
 }
 

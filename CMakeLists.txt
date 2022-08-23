@@ -36,7 +36,7 @@ add_library(${PROJECT_NAME} SHARED
 set_property(TARGET ${PROJECT_NAME} APPEND_STRING PROPERTY LINK_FLAGS "-D_GNU_SOURCE")
 set(CELLFRAME_PLUGIN_LIB_LIBRARIES cellframe-sdk )
 
-target_link_libraries(${CELLFRAME_PLUGIN_LIB_TARGET} ${CELLFRAME_PLUGIN_LIB_LIBRARIES} pthread zip)
+target_link_libraries(${CELLFRAME_PLUGIN_LIB_TARGET} ${CELLFRAME_PLUGIN_LIB_LIBRARIES} pthread)
 #target_link_libraries(${CELLFRAME_PLUGIN_LIB_TARGET} )
 include_directories(cellframe-sdk/dap-sdk/core/include)
 
