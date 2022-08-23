@@ -5,35 +5,44 @@
  * Copyright  (c) 2022
  * All rights reserved.
 
- This file is part of Cellframe SDK
+ This file is part of AVReStream
 
- DAP AVReStream Pluginis free software: you can redistribute it and/or modify
+ AVReStream is free software: you can redistribute it and/or modify
  it under the terms of the GNU General Public License as published by
  the Free Software Foundation, either version 3 of the License, or
  (at your option) any later version.
 
- DAP AVReStream Plugin is distributed in the hope that it will be useful,
+ AVReStream is distributed in the hope that it will be useful,
  but WITHOUT ANY WARRANTY; without even the implied warranty of
  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  GNU General Public License for more details.
 
  You should have received a copy of the GNU General Public License
- along with any Cellframe SDK based project.  If not, see <http://www.gnu.org/licenses/>.
+ along with any AVReStream based project.  If not, see <http://www.gnu.org/licenses/>.
 */
-
 #include <stdio.h>
-#include "dap_common.h"
-#include "dap_config.h"
+#include <dap_common.h>
+#include <dap_config.h>
+
+#include "avrs_ch.h"
+#include "avrs_cli.h"
+#include "avrs_srv.h"
 
 #define LOG_TAG "avrestream"
 
 int plugin_init(dap_config_t * a_plugin_config, char ** a_error_str)
 {
+    avrs_ch_init();
+    avrs_srv_init();
+    avrs_cli_init();
     log_it(L_NOTICE, "AVReStream Plugin version %s loaded", DAP_VERSION );
     return 0;
 }
 
 void plugin_deinit()
 {
+    avrs_cli_deinit();
+    avrs_srv_deinit();
+    avrs_ch_deinit();
     log_it(L_NOTICE, "AVReStream Plugin unloaded");
 }
