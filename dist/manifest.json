@@ -1,0 +1,8 @@
+{ 
+        "name": "avrestream",
+        "type": "binary",
+        "version": "0.1",
+        "author": "Demlabs Inc",
+        "dependencies": [],
+        "description": "Audio/Video restreaming dedicated service"
+}

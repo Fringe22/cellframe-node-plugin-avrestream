@@ -1,0 +1,8 @@
+[submodule "cellframe-sdk"]
+	path = cellframe-sdk
+	url = https://gitlab.demlabs.net/cellframe/cellframe-sdk
+	branch = develop
+[submodule "dap-sdk"]
+	path = dap-sdk
+	url = https://gitlab.demlabs.net/dap/dap-sdk
+	branch = master
