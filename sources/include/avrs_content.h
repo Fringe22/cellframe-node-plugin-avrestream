@@ -23,6 +23,14 @@
 #pragma once
 #include "avrs.h"
 
+typedef enum avrs_content_state
+{
+    CONTENT_STATE_IDLE   =    0x00,
+    CONTENT_STATE_PLAYING =   0x01,
+    CONTENT_STATE_PAUSED  =   0x02
+} avrs_content_state_t;
+typedef uint8_t avrs_content_state_packed_t;
+
 typedef struct avrs_content
 {
     avrs_content_type_t type;
@@ -52,3 +60,17 @@ typedef struct avrs_content
     const char * reencode; // Reencode stream. NULL means nothing to do with
 } avrs_content_t;
 
+/**
+ * @brief avr_content_state_str
+ * @param a_state
+ * @return
+ */
+static inline const char* avr_content_state_str(avrs_content_state_t a_state)
+{
+    switch(a_state){
+        case CONTENT_STATE_IDLE: return "IDLE";
+        case CONTENT_STATE_PLAYING: return "PLAYING";
+        case CONTENT_STATE_PAUSED: return "PAUSED";
+        default: return "UNDEFINED";
+    }
+}

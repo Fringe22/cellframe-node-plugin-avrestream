@@ -20,15 +20,20 @@
  You should have received a copy of the GNU General Public License
  along with any AVReStream based project.  If not, see <http://www.gnu.org/licenses/>.
 */
-#include "avrs_cluster.h"
-#include "dap_chain_common.h"
-#include "dap_common.h"
-#include "dap_hash.h"
-#include "dap_math_ops.h"
-#include "dap_sign.h"
-#include "dap_uuid.h"
-#include "dap_time.h"
+#include <stdint.h>
 #include "uthash.h"
+
+#include <dap_chain_common.h>
+#include <dap_common.h>
+#include <dap_hash.h>
+#include <dap_math_ops.h>
+#include <dap_sign.h>
+#include <dap_uuid.h>
+#include <dap_time.h>
+
+#include "avrs_session.h"
+#include "avrs_cluster.h"
+
 #define LOG_TAG "avrs_cluster"
 
 
@@ -51,18 +56,18 @@ avrs_cluster_t *avrs_cluster_new()
     struct {
         uint128_t uuid;
         dap_time_t time;
-    } l_id_base = {
+    } l_hash_base = {
         .uuid = dap_uuid_generate_uint128(),
         .time = dap_time_now()
     };
-    dap_hash_fast(&l_id_base,sizeof(l_id_base), &l_ret->id);
-    HASH_ADD_KEYPTR(hh, s_clusters, &l_ret->id, sizeof(l_ret->id), l_ret);
+    dap_hash_fast(&l_hash_base,sizeof(l_hash_base), &l_ret->hash);
+    HASH_ADD_KEYPTR(hh, s_clusters, &l_ret->hash, sizeof(l_ret->hash), l_ret);
     return l_ret;
 }
 
 void avrs_cluster_delete(avrs_cluster_t * a_cluster)
 {
-
+    // TODO s_cluster_by_id compression and optimization when delete
 }
 
 /**
@@ -88,9 +93,9 @@ avrs_cluster_member_t* avrs_cluster_member_create(avrs_cluster_t * a_cluster, da
     }
 
     l_member = DAP_NEW_Z(avrs_cluster_member_t);
-    memcpy(&l_member->id, &l_member_id, sizeof(l_member->id));
-    HASH_ADD(hh, a_cluster->members, id, sizeof(l_member->id), l_member);
-    HASH_ADD(hh_servers, a_cluster->members_servers, id, sizeof(l_member->id), l_member);
+    memcpy(&l_member->hash, &l_member_id, sizeof(l_member->hash));
+    HASH_ADD(hh, a_cluster->members, hash, sizeof(l_member->hash), l_member);
+    HASH_ADD(hh_servers, a_cluster->members_servers, hash, sizeof(l_member->hash), l_member);
     return l_member;
 }
 
@@ -102,6 +107,7 @@ void avrs_cluster_member_delete(avrs_cluster_member_t * a_member)
 {
 
 }
+
 
 /**
  * @brief avrs_cluster_deserialize_from_json

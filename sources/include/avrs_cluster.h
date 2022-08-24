@@ -24,12 +24,11 @@
 #include <dap_common.h>
 #include <dap_chain_common.h>
 #include <dap_hash.h>
-#include <dap_sign.h>
 #include <dap_list.h>
+#include <stdint.h>
 #include "uthash.h"
 
 #include "avrs.h"
-#include "avrs_session.h"
 
 typedef struct avrs_cluster_member_addr{
     dap_chain_net_id_t net_id;
@@ -38,16 +37,16 @@ typedef struct avrs_cluster_member_addr{
 
 typedef struct avrs_cluster_member
 {
-    dap_hash_fast_t id; // Based on its pkey hash
+    dap_hash_fast_t hash; // Based on its pkey hash
     avrs_cluster_member_addr_t addr; // Member addr
+    avrs_role_t role;
 
-    struct avrs_cluster * cluster;
     UT_hash_handle hh, hh_servers;
 } avrs_cluster_member_t;
 
 typedef struct avrs_cluster
 {
-    dap_hash_fast_t id;
+    dap_hash_fast_t hash;
     UT_hash_handle hh;
 
     avrs_cluster_member_t * members;
@@ -58,8 +57,10 @@ typedef struct avrs_cluster
 
 avrs_cluster_t *avrs_cluster_new();
 void avrs_cluster_delete(avrs_cluster_t * a_cluster);
+
 avrs_cluster_member_t* avrs_cluster_member_create(avrs_cluster_t * a_cluster, dap_sign_t * a_member_sign, avrs_role_t a_member_role);
 void avrs_cluster_member_delete(avrs_cluster_member_t * a_member);
 
 avrs_cluster_t *avrs_cluster_deserialize_from_json(const char * a_json_str );
 char *avrs_cluster_serialize_to_json(const avrs_cluster_t * a_cluster);
+

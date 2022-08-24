@@ -25,9 +25,10 @@
 
 typedef struct avrs_ch{
     dap_stream_ch_t * ch;
-    void * _pvt;
     void * _inheritor;
+    byte_t _pvt[];
 } avrs_ch_t;
+#define AVRS_CH(a) ((avrs_ch_t *) ((a)->internal) )
 
 int avrs_ch_init();
 void avrs_ch_deinit();

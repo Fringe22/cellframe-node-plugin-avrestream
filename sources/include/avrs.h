@@ -48,4 +48,6 @@ typedef uint16_t avrs_role_t;
 #define AVRS_ROLE_BALANCER             0x0200
 
 
+#define AVRS_ERROR_CONTENT_UNAVAILBLE        0x00000001
 
+extern bool g_avrs_debug_more;
