@@ -23,38 +23,43 @@
 #pragma once
 #include <dap_common.h>
 #include <dap_chain_common.h>
-#include <dap_pkey.h>
-#include <avrs_ch.h>
+#include <dap_hash.h>
+#include <dap_sign.h>
+#include <dap_list.h>
 #include "uthash.h"
-#include "dap_hash.h"
 
-typedef struct avrs_cluster_member_id{
+#include "avrs.h"
+#include "avrs_session.h"
+
+typedef struct avrs_cluster_member_addr{
     dap_chain_net_id_t net_id;
     dap_chain_node_addr_t node_addr;
-} avrs_cluster_member_id_t; // Member ID
+} avrs_cluster_member_addr_t; // Member ID
 
 typedef struct avrs_cluster_member
 {
-    avrs_cluster_member_id_t id; // Member ID
+    dap_hash_fast_t id; // Based on its pkey hash
+    avrs_cluster_member_addr_t addr; // Member addr
 
-    // Remote client
-    struct {
-        avrs_ch_t * avrs_ch; // open channel (if present)
-    } remote;
-
-    UT_hash_handle hh;
-    UT_hash_handle hh_owners; // If owner
+    struct avrs_cluster * cluster;
+    UT_hash_handle hh, hh_servers;
 } avrs_cluster_member_t;
 
 typedef struct avrs_cluster
 {
     dap_hash_fast_t id;
     UT_hash_handle hh;
+
+    avrs_cluster_member_t * members;
+    avrs_cluster_member_t * members_servers;
+    dap_list_t * members_balancers;
     byte_t pvt[];
 } avrs_cluster_t;
 
 avrs_cluster_t *avrs_cluster_new();
-int avrs_cluster_add_member(avrs_cluster_t * a_cluster, dap_chain_net_id_t a_net_id, dap_chain_node_addr_t * a_node_addr, avrs_ch_t * a_avrs_ch);
+void avrs_cluster_delete(avrs_cluster_t * a_cluster);
+avrs_cluster_member_t* avrs_cluster_member_create(avrs_cluster_t * a_cluster, dap_sign_t * a_member_sign, avrs_role_t a_member_role);
+void avrs_cluster_member_delete(avrs_cluster_member_t * a_member);
 
 avrs_cluster_t *avrs_cluster_deserialize_from_json(const char * a_json_str );
 char *avrs_cluster_serialize_to_json(const avrs_cluster_t * a_cluster);

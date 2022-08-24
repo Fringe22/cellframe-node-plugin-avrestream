@@ -21,3 +21,34 @@
  along with any AVReStream based project.  If not, see <http://www.gnu.org/licenses/>.
 */
 #pragma once
+#include "avrs.h"
+
+typedef struct avrs_content
+{
+    avrs_content_type_t type;
+    union{ // Type specifics
+        union {
+            struct // Local file
+            {
+            } file;
+            struct { // Local Flow
+#ifdef DAP_OS_DARWIN
+                int index; // Video device index
+                char * name; // Video device name
+#endif
+            } flow;
+        } local;
+        union {
+            struct { // Remote file
+
+            } file;
+            struct { // Remote flow
+
+            } flow;
+
+        } remote;
+    };
+    const char * codec; // Source codec name. NULL means need autodetect
+    const char * reencode; // Reencode stream. NULL means nothing to do with
+} avrs_content_t;
+

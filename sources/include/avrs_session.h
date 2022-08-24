@@ -21,10 +21,16 @@
  along with any AVReStream based project.  If not, see <http://www.gnu.org/licenses/>.
 */
 #pragma once
-#include "dap_common.h"
-#include "dap_events_socket.h"
+#include <dap_common.h>
+#include <dap_hash.h>
+#include <dap_enc_key.h>
 #include "avrs_ch.h"
 
+#include "avrs_cluster.h"
 typedef struct avrs_session{
+    dap_hash_fast_t id; // ID is remote client's pkey hash to identifiy strong this
+    dap_enc_key_t * enc_key; // If it has its own encryption for p2p streaming without reencoding
+
+    avrs_ch_t * avrs_ch; // If NULL connection is not present on current node
 
 } avrs_session_t;

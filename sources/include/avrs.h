@@ -21,4 +21,31 @@
  along with any AVReStream based project.  If not, see <http://www.gnu.org/licenses/>.
 */
 #pragma once
-#include <dap_config.h>
+#include <dap_common.h>
+#include <dap_hash.h>
+
+typedef enum avrs_content_type
+{
+    CONTENT_LOCAL_FILE   = 0x01,
+    CONTENT_LOCAL_FLOW = 0x02,
+    CONTENT_REMOTE_FILE   = 0x03,
+    CONTENT_REMOTE_FLOW = 0x04
+} avrs_content_type_t;
+
+// Role in cluster, could be combination of different roles at same time
+typedef uint16_t avrs_role_t;
+
+// Client can only join to the cluster
+#define AVRS_ROLE_CLIENT               0x0001
+// Host owns cluster and can operate it as he wants
+#define AVRS_ROLE_HOST                 0x0002
+// Operator has limited set of permissions for cluster operations
+#define AVRS_ROLE_OPERATOR             0x0004
+// Server accepts connections from clients, exchanges with content info
+// and provide service for others
+#define AVRS_ROLE_SERVER               0x0100
+// Balancer split connections and content between servers
+#define AVRS_ROLE_BALANCER             0x0200
+
+
+

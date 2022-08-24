@@ -24,6 +24,7 @@
 #include "avrs_srv.h"
 
 #define LOG_TAG "avrs_srv"
+
 /**
  * @brief avrs_srv_init
  * @return

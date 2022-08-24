@@ -33,6 +33,11 @@
 
 #define LOG_TAG "avrs_ch"
 
+typedef struct cluster_role{
+    dap_hash_fast_t cluster_id;
+    avrs_role_t role;
+} DAP_ALIGN_PACKED cluster_role_t;
+
 static void s_ch_callback_new(dap_stream_ch_t * a_ch, void * a_arg);
 static void s_ch_callback_delete(dap_stream_ch_t * a_ch, void * a_arg);
 static void s_ch_callback_pkt_in(dap_stream_ch_t * a_ch, void * a_arg);

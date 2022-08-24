@@ -22,16 +22,45 @@
 */
 
 #include <dap_cli_server.h>
+
+#include "avrs_session.h"
+#include "avrs_cluster.h"
+#include "avrs_content.h"
+#include "avrs_balancer.h"
+
 #include "avrs_cli.h"
 
 #define LOG_TAG "avrs_cli"
+static int s_command_handler(int a_argc, char **a_argv, char **a_str_reply);
 
+/**
+ * @brief avrs_cli_init
+ * @return
+ */
 int avrs_cli_init()
 {
+    dap_cli_server_cmd_add("avrestream", s_command_handler, "AVReStream service",
+               "AVReStream service :\n"
+               );
     return 0;
 }
 
+/**
+ * @brief avrs_cli_deinit
+ */
 void avrs_cli_deinit()
 {
 
+}
+
+/**
+ * @brief s_command_handler
+ * @param a_argc
+ * @param a_argv
+ * @param a_str_reply
+ * @return
+ */
+static int s_command_handler(int a_argc, char **a_argv, char **a_str_reply)
+{
+    return 0;
 }

@@ -25,6 +25,7 @@
 #include "dap_common.h"
 #include "dap_hash.h"
 #include "dap_math_ops.h"
+#include "dap_sign.h"
 #include "dap_uuid.h"
 #include "dap_time.h"
 #include "uthash.h"
@@ -33,8 +34,6 @@
 
 typedef struct avrs_cluster_pvt
 {
-    avrs_cluster_member_t * members;
-    avrs_cluster_member_t * owners;
 } avrs_cluster_pvt_t;
 
 avrs_cluster_t * s_clusters = NULL;
@@ -61,33 +60,47 @@ avrs_cluster_t *avrs_cluster_new()
     return l_ret;
 }
 
+void avrs_cluster_delete(avrs_cluster_t * a_cluster)
+{
+
+}
+
 /**
- * @brief avrs_cluster_add_member
+ * @brief avrs_cluster_member_add
  * @param a_cluster
- * @param a_net_id
- * @param a_node_addr
- * @param a_avrs_ch
+ * @param a_member_sign
+ * @param a_member_role
  * @return
  */
-int avrs_cluster_add_member(avrs_cluster_t * a_cluster, dap_chain_net_id_t a_net_id, dap_chain_node_addr_t * a_node_addr, avrs_ch_t * a_avrs_ch)
+avrs_cluster_member_t* avrs_cluster_member_create(avrs_cluster_t * a_cluster, dap_sign_t * a_member_sign, avrs_role_t a_member_role)
 {
-    avrs_cluster_member_id_t l_member_id = {
-        .net_id = a_net_id,
-        .node_addr = *a_node_addr
-    };
     avrs_cluster_member_t * l_member = NULL;
-    HASH_FIND(hh,PVT(a_cluster)->members,&l_member_id, sizeof(l_member_id), l_member);
+    dap_hash_fast_t l_member_id = {};
+    dap_sign_get_pkey_hash(a_member_sign, &l_member_id);
+
+    HASH_FIND(hh,a_cluster->members,&l_member_id, sizeof(l_member_id), l_member);
     if(l_member){
-        log_it(L_WARNING, "Trying to add member %" DAP_UINT64_FORMAT_U"-" NODE_ADDR_FP_STR " but its already present in cluster ",
-               a_net_id.uint64, NODE_ADDR_FP_ARGS(a_node_addr) );
-        return -1;
+        char l_member_id_str[DAP_HASH_FAST_SIZE*2+3];
+        dap_hash_fast_to_str(&l_member_id, l_member_id_str, sizeof(l_member_id_str));
+        log_it(L_WARNING, "Trying to add member %s but its already present in cluster ",
+                l_member_id_str);
+        return NULL;
     }
 
     l_member = DAP_NEW_Z(avrs_cluster_member_t);
     memcpy(&l_member->id, &l_member_id, sizeof(l_member->id));
-    l_member->remote.avrs_ch = a_avrs_ch;
-    HASH_ADD(hh, PVT(a_cluster)->members, id, sizeof(l_member->id), l_member);
-    return 0;
+    HASH_ADD(hh, a_cluster->members, id, sizeof(l_member->id), l_member);
+    HASH_ADD(hh_servers, a_cluster->members_servers, id, sizeof(l_member->id), l_member);
+    return l_member;
+}
+
+/**
+ * @brief avrs_cluster_member_delete
+ * @param a_member
+ */
+void avrs_cluster_member_delete(avrs_cluster_member_t * a_member)
+{
+
 }
 
 /**
