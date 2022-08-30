@@ -21,7 +21,12 @@
  along with any AVReStream based project.  If not, see <http://www.gnu.org/licenses/>.
 */
 #pragma once
+#include <MacTypes.h>
+#include <dap_hash.h>
+#include <dap_cbuf.h>
 #include "avrs.h"
+#include "avrs_cluster.h"
+#include "avrs_session.h"
 
 typedef enum avrs_content_state
 {
@@ -33,11 +38,12 @@ typedef uint8_t avrs_content_state_packed_t;
 
 typedef struct avrs_content
 {
-    avrs_content_type_t type;
+    dap_hash_fast_t hash;
     union{ // Type specifics
         union {
             struct // Local file
             {
+                char * path;
             } file;
             struct { // Local Flow
 #ifdef DAP_OS_DARWIN
@@ -45,19 +51,32 @@ typedef struct avrs_content
                 char * name; // Video device name
 #endif
             } flow;
-        } local;
-        union {
-            struct { // Remote file
+        } local; // Local content
+        struct {
+            dap_cbuf_t * cbuf; // Circular buffer with streaming data
+            union{
+                struct { // Remote file
 
-            } file;
-            struct { // Remote flow
-
-            } flow;
-
+                } file;
+                union { // Remote flow
+                    struct {
+                        avrs_cluster_member_t * member; // Stream comes from cluster member
+                        avrs_cluster_t * cluster;
+                        avrs_session_t * session;
+                    } native;
+                    struct {
+                        char * URL;
+                    } alien;
+                } flow;
+            };
         } remote;
-    };
-    const char * codec; // Source codec name. NULL means need autodetect
-    const char * reencode; // Reencode stream. NULL means nothing to do with
+    } source;
+    bool is_live; // Is it live streaming
+    bool is_local; // Has it local source
+    bool is_native; // Is it native protocol streaming or not
+
+    char * codec; // Source codec name. NULL means need autodetect
+    char * reencode; // Reencode stream. NULL means nothing to do with
 } avrs_content_t;
 
 /**

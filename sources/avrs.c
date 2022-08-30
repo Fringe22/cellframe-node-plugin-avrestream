@@ -23,4 +23,4 @@
 #include "avrs.h"
 
 #define LOG_TAG "avrs"
-bool g_avrs_debug_more=false;
+bool g_avrs_debug_more=true;

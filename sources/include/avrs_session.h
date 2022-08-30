@@ -28,9 +28,9 @@
 #include <dap_sign.h>
 #include "avrs.h"
 #include "avrs_ch.h"
-#include "avrs_cluster.h"
-#include "avrs_content.h"
 
+typedef struct avrs_content avrs_content_t;
+typedef struct avrs_cluster avrs_cluster_t;
 typedef struct avrs_session{
     dap_hash_fast_t id; // ID is remote client's pkey hash to identifiy strong this
 
