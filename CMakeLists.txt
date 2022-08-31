@@ -16,7 +16,7 @@ add_definitions("-DDAP_VERSION=\"${CPACK_PACKAGE_VERSION_MAJOR}-${CPACK_PACKAGE_
 
 set(SUBMODULES_NO_BUILD ON)
 
-set(CELLFRAME_MODULES "core chains network cs-none srv")
+set(CELLFRAME_MODULES "core chains network cs-none cs-block-poa cs-dag-poa cs-block-ton srv srv-xchange srv-stake-lock srv-stake-pos-delegate")
 
 include (cellframe-sdk/cmake/OS_Detection.cmake)
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fPIC")

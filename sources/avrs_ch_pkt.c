@@ -29,20 +29,42 @@
 #define LOG_TAG "avrs_ch_pkt"
 
 /**
- * @brief avrs_ch_pkt_send_error
+ * @brief avrs_ch_pkt_send_retcode
  * @param a_ch
  * @param a_code
  * @param a_text
  * @return
  */
-int avrs_ch_pkt_send_error(dap_stream_ch_t * a_ch, int a_code, const char * a_text)
+int avrs_ch_pkt_send_retcode(dap_stream_ch_t * a_ch, int a_code, const char * a_text)
 {
     size_t l_text_size = strlen(a_text)+1;
-    avrs_ch_pkt_error_t * l_err = DAP_NEW_Z_SIZE(avrs_ch_pkt_error_t, sizeof(avrs_ch_pkt_error_t)+l_text_size);
+    avrs_ch_pkt_retcode_t * l_err = DAP_NEW_STACK_SIZE(avrs_ch_pkt_retcode_t, sizeof(avrs_ch_pkt_retcode_t)+l_text_size);
     l_err->code = a_code;
     memcpy(l_err->text, a_text, l_text_size);
-    if (dap_stream_ch_pkt_write_unsafe(a_ch,'e',l_err,sizeof(avrs_ch_pkt_error_t)+l_text_size) == sizeof(avrs_ch_pkt_error_t)+l_text_size)
+    if (dap_stream_ch_pkt_write_unsafe(a_ch,'r',l_err,sizeof(avrs_ch_pkt_retcode_t)+l_text_size) == sizeof(avrs_ch_pkt_retcode_t)+l_text_size)
         return 0;
     else
         return -1;
+}
+
+/**
+ * @brief avrs_ch_pkt_send_cluster
+ * @param a_ch
+ * @param a_type
+ * @param a_args
+ * @param a_args_size
+ * @return
+ */
+int avrs_ch_pkt_send_cluster(dap_stream_ch_t * a_ch,uint8_t a_type, const void * a_args, size_t a_args_size )
+{
+    size_t l_pkt_cluster_size = sizeof(avrs_ch_pkt_cluster_t) + a_args_size;
+    avrs_ch_pkt_cluster_t * l_pkt_cluster = DAP_NEW_STACK_SIZE(avrs_ch_pkt_cluster_t, l_pkt_cluster_size);
+    memset(l_pkt_cluster,0, sizeof(avrs_ch_pkt_cluster_t));
+    l_pkt_cluster->type = a_type;
+    memcpy(l_pkt_cluster->args, a_args, a_args_size);
+    if ( dap_stream_ch_pkt_write_unsafe(a_ch,'C',l_pkt_cluster,l_pkt_cluster_size) == l_pkt_cluster_size )
+        return 0;
+    else
+        return -1;
+
 }

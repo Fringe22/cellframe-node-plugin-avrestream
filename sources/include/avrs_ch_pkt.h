@@ -26,35 +26,57 @@
 #include <dap_stream_ch.h>
 #include "avrs.h"
 
-#define AVRS_CH_PKT_CLUSTER_TYPE_CREATE             0x01
-#define AVRS_CH_PKT_CLUSTER_TYPE_DESTROY            0x02
-#define AVRS_CH_PKT_CLUSTER_TYPE_CHANGE             0x03
-#define AVRS_CH_PKT_CLUSTER_TYPE_INFO               0x04
-#define AVRS_CH_PKT_CLUSTER_TYPE_LIST               0x05
-#define AVRS_CH_PKT_CLUSTER_TYPE_MEMBER_JOIN        0x06
-#define AVRS_CH_PKT_CLUSTER_TYPE_MEMBER_LEFT        0x07
-#define AVRS_CH_PKT_CLUSTER_TYPE_CONTENT_ADD        0x08
-#define AVRS_CH_PKT_CLUSTER_TYPE_CONTENT_UPDATE     0x09
-#define AVRS_CH_PKT_CLUSTER_TYPE_CONTENT_DEL        0x0A
-#define AVRS_CH_PKT_CLUSTER_TYPE_BALANCE_REQUEST    0x0B
-#define AVRS_CH_PKT_CLUSTER_TYPE_BALANCE_RESPONSE   0x0C
-#define AVRS_CH_PKT_CLUSTER_TYPE_ROUTE_ADD          0x0D
-#define AVRS_CH_PKT_CLUSTER_TYPE_ROUTE_DEL          0x0E
-#define AVRS_CH_PKT_CLUSTER_TYPE_ROUTE_FIND         0x0F
-#define AVRS_CH_PKT_CLUSTER_TYPE_ROUTE_CHECK        0x10
+#define AVRS_CH_PKT_CLUSTER_TYPE_CREATE              0x01
+#define AVRS_CH_PKT_CLUSTER_TYPE_DESTROY             0x02
+#define AVRS_CH_PKT_CLUSTER_TYPE_CHANGE              0x03
+#define AVRS_CH_PKT_CLUSTER_TYPE_INFO                0x04
+#define AVRS_CH_PKT_CLUSTER_TYPE_LIST                0x05
 
-#define AVRS_CH_PKT_CLUSTER_ARG_TITLE                0x0001
-#define AVRS_CH_PKT_CLUSTER_ARG_SETUP                0x0002
-#define AVRS_CH_PKT_CLUSTER_ARG_ENCRYPTED            0x0003
-#define AVRS_CH_PKT_CLUSTER_ARG_ROLE_ASSIGN          0x0004
+#define AVRS_CH_PKT_CLUSTER_TYPE_MEMBER_JOIN_REQUEST 0x10
+#define AVRS_CH_PKT_CLUSTER_TYPE_MEMBER_JOIN         0x11
+#define AVRS_CH_PKT_CLUSTER_TYPE_MEMBER_LEFT         0x12
+#define AVRS_CH_PKT_CLUSTER_TYPE_MEMBER_ROLE_ASSIGN  0x13
+
+#define AVRS_CH_PKT_CLUSTER_TYPE_CONTENT_ADD         0x20
+#define AVRS_CH_PKT_CLUSTER_TYPE_CONTENT_UPDATE      0x21
+#define AVRS_CH_PKT_CLUSTER_TYPE_CONTENT_DEL         0x22
+
+#define AVRS_CH_PKT_CLUSTER_TYPE_BALANCE_REQUEST     0x30
+#define AVRS_CH_PKT_CLUSTER_TYPE_BALANCE_RESPONSE    0x31
+
+#define AVRS_CH_PKT_CLUSTER_TYPE_ROUTE_ADD           0x40
+#define AVRS_CH_PKT_CLUSTER_TYPE_ROUTE_DEL           0x41
+#define AVRS_CH_PKT_CLUSTER_TYPE_ROUTE_FIND          0x42
+#define AVRS_CH_PKT_CLUSTER_TYPE_ROUTE_CHECK         0x43
+
+#define AVRS_CH_PKT_CLUSTER_ARG_GUUID                0x0001
+#define AVRS_CH_PKT_CLUSTER_ARG_TITLE                0x0002
+#define AVRS_CH_PKT_CLUSTER_ARG_SETUP                0x0003
+#define AVRS_CH_PKT_CLUSTER_ARG_ENCRYPTED            0x0004
 
 #define AVRS_CH_PKT_CLUSTER_ARG_MEMBERS_COUNT        0x0010
 #define AVRS_CH_PKT_CLUSTER_ARG_MEMBERS_COUNT_MAX    0x0011
-#define AVRS_CH_PKT_CLUSTER_ARG_MEMBER               0x0013
 
-#define AVRS_CH_PKT_CLUSTER_ARG_CODEC_VIDEO          0x0020
-#define AVRS_CH_PKT_CLUSTER_ARG_CODEC_AUDIO          0x0021
-#define AVRS_CH_PKT_CLUSTER_ARG_REENCODE             0x0022
+// Member argument types
+#define AVRS_CH_PKT_CLUSTER_ARG_MEMBER               0x0013
+#define AVRS_CH_PKT_CLUSTER_ARG_MEMBER_ROLE          0x0014
+#define AVRS_CH_PKT_CLUSTER_ARG_MEMBER_ADDR          0x0015
+#define AVRS_CH_PKT_CLUSTER_ARG_MEMBER_DISPLAY_NAME  0x0016
+#define AVRS_CH_PKT_CLUSTER_ARG_MEMBER_NAME          0x0017
+#define AVRS_CH_PKT_CLUSTER_ARG_MEMBER_SECOND_NAME   0x0018
+#define AVRS_CH_PKT_CLUSTER_ARG_MEMBER_SURNAME       0x0019
+#define AVRS_CH_PKT_CLUSTER_ARG_MEMBER_PATRONIM      0x001A
+#define AVRS_CH_PKT_CLUSTER_ARG_MEMBER_AVATAR        0x001B
+#define AVRS_CH_PKT_CLUSTER_ARG_MEMBER_STATUS        0x001C
+#define AVRS_CH_PKT_CLUSTER_ARG_MEMBER_TITLE         0x001D
+#define AVRS_CH_PKT_CLUSTER_ARG_MEMBER_SIGNAL        0x001E
+
+#define AVRS_CH_PKT_CLUSTER_ARG_CODEC_VIDEO          0x0030
+#define AVRS_CH_PKT_CLUSTER_ARG_CODEC_AUDIO          0x0031
+#define AVRS_CH_PKT_CLUSTER_ARG_REENCODE             0x0032
+// Cluster packet signature, have to be in the end of arg list
+// and signs everythign before the packet
+#define AVRS_CH_PKT_CLUSTER_ARG_SIGN                 0xffff
 
 // Cluster control packet
 typedef struct avrs_ch_pkt_cluster{
@@ -75,8 +97,10 @@ typedef struct avrs_ch_pkt_cluster{
 #define AVRS_CH_PKT_SESSION_TYPE_CLUSTER_DEL         0x21
 #define AVRS_CH_PKT_SESSION_TYPE_CLUSTER_UPDATE      0x22
 
-#define AVRS_CH_PKT_SESSION_ARG_ID                   0x0001
-#define AVRS_CH_PKT_SESSION_ARG_PKEY_HASH            0x0002
+#define AVRS_CH_PKT_SESSION_ARG_GUUID                0x0001
+// Session packet signature, have to be in the end of arg list
+// and signs everythign before the packet
+#define AVRS_CH_PKT_SESSION_ARG_SIGN                 0xffff
 
 // Session control packet
 typedef struct avrs_ch_pkt_session{
@@ -103,10 +127,11 @@ typedef struct avrs_ch_pkt_content{
 #define AVRS_CH_PKT_CONTENT_TYPE_AUDIO               0x10
 #define AVRS_CH_PKT_CONTENT_TYPE_VIDEO               0x11
 
-typedef struct avrs_ch_pkt_error{
-    int code;
+typedef struct avrs_ch_pkt_retcode{
+    int32_t code;
     char text[];
-} avrs_ch_pkt_error_t;
+} avrs_ch_pkt_retcode_t;
 
 
-int avrs_ch_pkt_send_error(dap_stream_ch_t * a_ch, int a_code, const char * a_text);
+int avrs_ch_pkt_send_retcode(dap_stream_ch_t * a_ch, int a_code, const char * a_text);
+int avrs_ch_pkt_send_cluster(dap_stream_ch_t * a_ch,uint8_t a_type, const void * a_args, size_t a_args_size );

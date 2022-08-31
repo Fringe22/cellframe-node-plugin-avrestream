@@ -93,3 +93,4 @@ static inline const char* avr_content_state_str(avrs_content_state_t a_state)
         default: return "UNDEFINED";
     }
 }
+

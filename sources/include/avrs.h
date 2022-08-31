@@ -40,6 +40,12 @@ typedef uint16_t avrs_role_t;
 #define AVRS_ROLE_BALANCER             0x0200
 
 
-#define AVRS_ERROR_CONTENT_UNAVAILBLE        0x00000001
+#define AVRS_RETCODE_SUCCESS                   0x00000000
+#define AVRS_RETCODE_SIGN_NOT_PRESENT          0x000000f0
+#define AVRS_RETCODE_SIGN_INCORRECT            0x000000f1
+#define AVRS_RETCODE_SIGN_ALIEN                0x000000f2
+#define AVRS_RETCODE_CLUSTER_WRONG_REQUEST     0x00000101
+#define AVRS_RETCODE_CLUSTER_NOT_FOUND         0x00000102
+#define AVRS_RETCODE_CONTENT_UNAVAILBLE        0x00000200
 
 extern bool g_avrs_debug_more;

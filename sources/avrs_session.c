@@ -32,21 +32,6 @@
 
 #define LOG_TAG "avrs_session"
 
-typedef struct avrs_session_pvt{
-    // Cluster dynamic array
-    avrs_cluster_t ** cluster;
-    avrs_cluster_member_t ** cluster_member; // Pointer to its member for this cluster
-    size_t cluster_id_size;
-    size_t cluster_id_size_max;
-
-    // Content dynamic array
-    avrs_content_t **content;
-    size_t content_id_size;
-    size_t content_id_size_max;
-
-} avrs_session_pvt_t;
-#define PVT(a) ((avrs_session_pvt_t*)(a->_pvt))
-
 static avrs_session_t * s_sessions = NULL;
 
 /**
@@ -65,15 +50,14 @@ avrs_session_t * avrs_session_new( dap_sign_t * a_sign_id)
         return NULL;
     }
 
-    l_session = DAP_NEW_Z_SIZE(avrs_session_t,sizeof(avrs_session_t) + sizeof(avrs_session_pvt_t));
-    avrs_session_pvt_t * l_session_pvt = PVT(l_session);
+    l_session = DAP_NEW_Z_SIZE(avrs_session_t,sizeof(avrs_session_t));
 
 
-    l_session_pvt->cluster_id_size_max = 0x0f;
-    l_session_pvt->cluster = DAP_NEW_Z_SIZE(avrs_cluster_t*,sizeof(avrs_cluster_t*)* l_session_pvt->cluster_id_size_max);
+    l_session->cluster_id_size_max = 0x0f;
+    l_session->cluster = DAP_NEW_Z_SIZE(avrs_cluster_t*,sizeof(avrs_cluster_t*)* l_session->cluster_id_size_max);
 
-    l_session_pvt->content_id_size_max = 0xff;
-    l_session_pvt->content = DAP_NEW_Z_SIZE(avrs_content_t*,sizeof(avrs_content_t*)* l_session_pvt->content_id_size_max);
+    l_session->content_id_size_max = 0xff;
+    l_session->content = DAP_NEW_Z_SIZE(avrs_content_t*,sizeof(avrs_content_t*)* l_session->content_id_size_max);
 
     return l_session;
 }
@@ -98,36 +82,60 @@ avrs_session_t * avrs_session_find( dap_sign_t * a_sign_id)
  */
 void avrs_session_delete(avrs_session_t * a_session)
 {
-    avrs_session_pvt_t * l_session_pvt = PVT(a_session);
-    DAP_DELETE(l_session_pvt->cluster );
-    DAP_DELETE(l_session_pvt->content );
+    DAP_DELETE(a_session->cluster );
+    DAP_DELETE(a_session->content );
 }
 
 /**
- * @brief avrs_session_get_content
+ * @brief avrs_session_content_pkt_data_size
  * @param a_session
  * @param a_content_id
  * @return
  */
-avrs_content_t * avrs_session_get_content(avrs_session_t *a_session, uint32_t a_content_id)
+size_t avrs_session_content_pkt_data_size(avrs_session_t *a_session, size_t a_content_id)
 {
-    if(a_content_id < PVT(a_session)->content_id_size_max )
-        return PVT(a_session)->content[a_content_id];
-    else
-        return NULL;
+    return 0;
 }
 
 /**
- * @brief avrs_session_get_cluster
+ * @brief avrs_session_content_pkt_data_copy
  * @param a_session
- * @param a_cluster_id
+ * @param a_content_id
+ * @param a_pkt_data
  * @return
  */
-avrs_cluster_t * avrs_session_get_cluster(avrs_session_t *a_session, uint32_t a_cluster_id)
+size_t avrs_session_content_pkt_data_copy(avrs_session_t *a_session, size_t a_content_id, void * a_pkt_data)
 {
-    if(a_cluster_id < PVT(a_session)->cluster_id_size_max )
-        return PVT(a_session)->cluster[a_cluster_id];
-    else
-        return NULL;
+    return 0;
+}
+
+/**
+ * @brief avrs_session_content_pkt_type
+ * @param a_session
+ * @param a_content_id
+ * @return
+ */
+uint8_t avrs_session_content_pkt_type(avrs_session_t *a_session,  size_t a_content_id)
+{
+    return 0;
+}
+
+/**
+ * @brief avrs_session_content_pkt_next
+ * @param a_session
+ * @param a_content_id
+ * @return
+ */
+size_t avrs_session_content_pkt_next(avrs_session_t *a_session,  size_t a_content_id)
+{
+   return 0;
+}
+
+/**
+ * @brief avrs_session_content_postproc
+ * @param a_session
+ */
+void avrs_session_content_postproc(avrs_session_t *a_session)
+{
 
 }
