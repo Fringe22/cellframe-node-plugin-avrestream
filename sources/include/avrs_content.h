@@ -42,6 +42,9 @@ typedef struct avrs_content
 {
     dap_guuid_t id; // Unique ID
     avrs_cluster_t * cluster; // Cluster wich content belongs to
+    dap_hash_fast_t owner_hash;
+    avrs_cluster_member_t * owner;
+
     union{ // Type specifics
         union {
             struct // Local file
@@ -108,5 +111,5 @@ static inline const char* avr_content_state_str(avrs_content_state_t a_state)
     }
 }
 
-avrs_content_t * avrs_content_new(uint32_t a_flags, char a_flows[]);
+avrs_content_t * avrs_content_new(uint32_t a_flags, const char a_flows[]);
 void avrs_content_delete(avrs_content_t * a_content);

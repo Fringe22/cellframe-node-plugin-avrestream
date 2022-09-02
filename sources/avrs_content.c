@@ -51,9 +51,13 @@ avrs_content_t * avrs_content_new(uint32_t a_flags, const char a_flows[])
 void avrs_content_delete(avrs_content_t * a_content)
 {
     assert(a_content);
-    DAP_DELETE(a_content->flows);
-    DAP_DELETE(a_content->flow_codecs);
-    DAP_DELETE(a_content->flow_reencodes );
+    if(a_content->flows)
+        DAP_DELETE(a_content->flows);
+    if(a_content->flow_codecs)
+        DAP_DELETE(a_content->flow_codecs);
+    if(a_content->flow_reencodes)
+        DAP_DELETE(a_content->flow_reencodes );
+
     avrs_cluster_content_remove(a_content);
     DAP_DELETE(a_content);
 }
