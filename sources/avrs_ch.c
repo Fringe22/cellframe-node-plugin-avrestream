@@ -33,6 +33,7 @@
 #include "avrs_ch_pkt.h"
 
 #include "avrs_ch.h"
+#include "avrs_ch_cluster.h"
 #include "dap_guiid.h"
 #include "dap_hash.h"
 #include "dap_sign.h"
@@ -53,14 +54,11 @@ static void s_ch_callback_delete(dap_stream_ch_t * a_ch, void * a_arg);
 static void s_ch_callback_pkt_in(dap_stream_ch_t * a_ch, void * a_arg);
 static void s_ch_callback_pkt_out(dap_stream_ch_t * a_ch, void * a_arg);
 
-static inline void s_pkt_in_cluster(avrs_ch_t * a_avrs_ch, avrs_ch_pkt_cluster_t * a_pkt, size_t a_pkt_args_size);
 static inline void s_pkt_in_content(avrs_ch_t * a_avrs_ch, avrs_ch_pkt_content_t * a_pkt, size_t a_pkt_data_size);
 static inline void s_pkt_in_session(avrs_ch_t * a_avrs_ch, avrs_ch_pkt_session_t * a_pkt, size_t a_pkt_args_size);
 static inline void s_pkt_in_retcode(avrs_ch_t * a_avrs_ch, int32_t a_code, const char * a_text);
 
-static inline avrs_cluster_t * s_get_cluster_from_pkt_and_member_id(avrs_ch_t *a_avrs_ch, avrs_ch_pkt_cluster_t * a_pkt, size_t a_pkt_args_size, dap_hash_fast_t * a_member_id);
-static inline avrs_cluster_t * s_get_cluster_from_pkt_and_verify_sign(avrs_ch_t *a_avrs_ch, avrs_ch_pkt_cluster_t * a_pkt, size_t a_pkt_args_size);
-static inline bool s_tsd_sign_pkt_verify(avrs_ch_t * a_avrs_ch, dap_tsd_t * a_tsd_sign, size_t a_tsd_offset, const void * a_pkt, size_t a_pkt_hdr_size, size_t a_pkt_args_size);
+
 /**
  * @brief avrs_ch_init
  * @return
@@ -124,7 +122,7 @@ static void s_ch_callback_pkt_in(dap_stream_ch_t * a_ch, void * a_arg)
             }
             avrs_ch_pkt_cluster_t * l_pkt = (avrs_ch_pkt_cluster_t *) l_ch_pkt->data;
             size_t l_pkt_args_size = l_ch_pkt->hdr.size - sizeof(avrs_ch_pkt_cluster_t);
-            s_pkt_in_cluster(l_avrs_ch,l_pkt, l_pkt_args_size);
+            avrs_ch_pkt_in_cluster(l_avrs_ch,l_pkt, l_pkt_args_size);
         };
         case 'S':{ // Session control packet
             if(l_ch_pkt->hdr.size < sizeof(avrs_ch_pkt_session_t) ){
@@ -188,76 +186,7 @@ static inline void s_pkt_in_retcode(avrs_ch_t * a_avrs_ch, int32_t a_code, const
 }
 
 
-/**
- * @brief s_get_cluster_from_pkt_and_member_id
- * @param a_avrs_ch
- * @param a_pkt
- * @param a_pkt_args_size
- * @param a_member_id
- * @return
- */
-static inline avrs_cluster_t * s_get_cluster_from_pkt_and_member_id(avrs_ch_t *a_avrs_ch, avrs_ch_pkt_cluster_t * a_pkt, size_t a_pkt_args_size, dap_hash_fast_t * a_member_id)
-{
-    dap_tsd_t * l_tsd = NULL;
-    dap_guuid_t l_guuid;
-    bool l_is_guuid = false;
-    bool l_sign_correct = false;
-    avrs_cluster_t * l_cluster;
-    for( size_t l_tsd_offset = 0; l_tsd_offset <a_pkt_args_size ; l_tsd_offset += dap_tsd_size(l_tsd) ){
-        l_tsd = (dap_tsd_t *) (a_pkt->args + l_tsd_offset);
-        switch(l_tsd->type){
-            case AVRS_CH_PKT_CLUSTER_ARG_GUUID:
-                l_guuid = dap_tsd_get_scalar(l_tsd, dap_guuid_t);
-                l_cluster = avrs_cluster_find(l_guuid);
-                if( !l_cluster){
-                    avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_RETCODE_CLUSTER_NOT_FOUND, "GUUID_NOT_FOUND");
-                    return NULL;
-                }
-                l_is_guuid = true;
-            break;
-            case AVRS_CH_PKT_CLUSTER_ARG_SIGN:{
-                if (! l_cluster) // Without found cluster it has no sence to check signature
-                    break;
-                if( s_tsd_sign_pkt_verify(a_avrs_ch, l_tsd, l_tsd_offset, a_pkt, sizeof(*a_pkt), a_pkt_args_size) ){
-                    if(a_member_id){
-                        dap_hash_fast_t l_sign_hash = {};
-                        dap_sign_get_pkey_hash((dap_sign_t*) l_tsd->data ,a_member_id);
-                    }
-                    l_sign_correct = true;
-                }else{
-                    return NULL;
-                }
-            }break;
-            default: log_it(L_WARNING, "Unknown cluster packet arg id 0x%04hu", l_tsd->type);
-        }
-        if(l_sign_correct) // Sign must be last argument
-            break;
-    }
 
-    if( !l_is_guuid ){
-        avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_RETCODE_CLUSTER_WRONG_REQUEST, "GUUID_NOT_PRESENT");
-        return NULL;
-    }
-    return l_cluster;
-}
-
-/**
- * @brief s_get_cluster_from_pkt_and_verify_sign
- * @param a_avrs_ch
- * @param a_pkt
- * @param a_pkt_args_size
- * @return
- */
-static inline avrs_cluster_t * s_get_cluster_from_pkt_and_verify_sign(avrs_ch_t *a_avrs_ch, avrs_ch_pkt_cluster_t * a_pkt, size_t a_pkt_args_size)
-{
-    dap_hash_fast_t l_id={};
-    avrs_cluster_t * l_ret = s_get_cluster_from_pkt_and_member_id(a_avrs_ch,a_pkt, a_pkt_args_size, &l_id);
-    if(l_ret && !dap_hash_fast_compare(&l_id, &l_ret->options.owner_id) ){
-        avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_RETCODE_SIGN_ALIEN, "CLUSTER_PKT_SIGN_ALIEN");
-        return NULL;
-    }
-    return l_ret;
-}
 
 /**
  * @brief s_tsd_sign_pkt_verify
@@ -269,12 +198,12 @@ static inline avrs_cluster_t * s_get_cluster_from_pkt_and_verify_sign(avrs_ch_t 
  * @param a_pkt_args_size
  * @return
  */
-static inline bool s_tsd_sign_pkt_verify(avrs_ch_t * a_avrs_ch, dap_tsd_t * a_tsd_sign, size_t a_tsd_offset, const void * a_pkt, size_t a_pkt_hdr_size, size_t a_pkt_args_size)
+bool avrs_ch_tsd_sign_pkt_verify(avrs_ch_t * a_avrs_ch, dap_tsd_t * a_tsd_sign, size_t a_tsd_offset, const void * a_pkt, size_t a_pkt_hdr_size, size_t a_pkt_args_size)
 {
     dap_sign_t * l_pkt_sign = (dap_sign_t*) a_tsd_sign->data;
     if(a_tsd_sign->size +sizeof(*a_tsd_sign)> a_pkt_args_size - a_tsd_offset ){
         log_it(L_WARNING, "Corrupted TSD section SIGN in packet!");
-        avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_RETCODE_SIGN_INCORRECT, "PKT_ARG_SIGN_CORRUPTED");
+        avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_ERROR_SIGN_INCORRECT, "PKT_ARG_SIGN_CORRUPTED");
         return false;
     }
     size_t l_pkt_sign_size_max = a_pkt_args_size - a_tsd_offset - sizeof(*a_tsd_sign);
@@ -284,182 +213,24 @@ static inline bool s_tsd_sign_pkt_verify(avrs_ch_t * a_avrs_ch, dap_tsd_t * a_ts
         switch(l_ret){
             case -3:
                 log_it(L_WARNING, "TSD section is smaller than signature's header, possible corrupted!");
-                avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_RETCODE_SIGN_INCORRECT, "PKT_TSD_TOO_SMALL");
+                avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_ERROR_SIGN_INCORRECT, "PKT_TSD_TOO_SMALL");
                 break;
             case -2:
                 log_it(L_WARNING, "Sign has too big size fields inside, bigger than space left for sign!");
-                avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_RETCODE_SIGN_INCORRECT, "PKT_ARG_SIGN_CORRUPTED");
+                avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_ERROR_SIGN_INCORRECT, "PKT_ARG_SIGN_CORRUPTED");
             break;
             case -1:
                 log_it(L_WARNING, "Packet doesn't pass signature verification, possible corrupted!");
-                avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_RETCODE_SIGN_INCORRECT, "PKT_SIGN_DOESNT_PASS_VERIFICATION");
+                avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_ERROR_SIGN_INCORRECT, "PKT_SIGN_DOESNT_PASS_VERIFICATION");
             break;
             default:
                 log_it(L_WARNING, "Packet doesn't pass signature verification by unknown reaseon");
-                avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_RETCODE_SIGN_INCORRECT, "PKT_SIGN_PROBLEM_UNKNOWN");
+                avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_ERROR_SIGN_INCORRECT, "PKT_SIGN_PROBLEM_UNKNOWN");
         }
         return false;
     }
 
     return true;
-}
-/**
- * @brief s_pkt_in_cluster
- * @param a_avrs_ch
- * @param a_pkt
- * @param a_pkt_args_size
- */
-static inline void s_pkt_in_cluster(avrs_ch_t * a_avrs_ch, avrs_ch_pkt_cluster_t *a_pkt, size_t a_pkt_args_size)
-{
-    switch( a_pkt->type ){
-        case AVRS_CH_PKT_CLUSTER_TYPE_CREATE:{
-            dap_guuid_t l_cluster_guuid = {0};
-            bool l_is_guuid = false;
-            bool l_sign_correct = false;
-            avrs_cluster_options_t l_cluster_opts={0};
-            dap_tsd_t * l_tsd = NULL;
-            for( size_t l_tsd_offset = 0; l_tsd_offset <a_pkt_args_size ; l_tsd_offset += dap_tsd_size(l_tsd) ){
-                l_tsd = (dap_tsd_t *) (a_pkt->args + l_tsd_offset);
-                switch(l_tsd->type){
-                    case AVRS_CH_PKT_CLUSTER_ARG_GUUID: l_cluster_guuid = dap_tsd_get_scalar(l_tsd, dap_guuid_t); l_is_guuid = true; break;
-                    case AVRS_CH_PKT_CLUSTER_ARG_TITLE: l_cluster_opts.title = dap_strdup(dap_tsd_get_string(l_tsd)); break;
-                    case AVRS_CH_PKT_CLUSTER_ARG_SETUP: l_cluster_opts.setup = dap_tsd_get_scalar(l_tsd,uint8_t); break;
-                    case AVRS_CH_PKT_CLUSTER_ARG_ENCRYPTED: l_cluster_opts.encrypted = dap_tsd_get_scalar(l_tsd,uint8_t); break;
-                    case AVRS_CH_PKT_CLUSTER_ARG_SIGN:{
-                        if( s_tsd_sign_pkt_verify(a_avrs_ch, l_tsd, l_tsd_offset, a_pkt, sizeof(*a_pkt), a_pkt_args_size) ){
-                            l_sign_correct = true;
-                            dap_sign_get_pkey_hash((dap_sign_t*) l_tsd->data ,&l_cluster_opts.owner_id);
-                        }else
-                            break;
-                    }break;
-                    default: log_it(L_WARNING, "Unknown cluster packet arg id 0x%04hu", l_tsd->type);
-                }
-
-                if(l_sign_correct) // Sign must be the last argument
-                    break;
-            }
-            if(!l_sign_correct){
-                avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_RETCODE_SIGN_NOT_PRESENT, "CLUSTER_PKT_SIGN_REQUIRED");
-                break;
-            }
-            if(l_is_guuid){
-                 avrs_cluster_new_from(l_cluster_guuid, &l_cluster_opts);
-            }else{
-                avrs_cluster_t * l_cluster = avrs_cluster_new(&l_cluster_opts);
-                dap_tsd_t * l_tsd_id = dap_tsd_create_scalar(AVRS_CH_PKT_CLUSTER_ARG_GUUID,l_cluster->guuid);
-                avrs_ch_pkt_send_cluster(a_avrs_ch->ch, AVRS_CH_PKT_CLUSTER_TYPE_INFO,l_tsd_id, dap_tsd_size(l_tsd_id) );
-                DAP_DELETE(l_tsd_id);
-            }
-            avrs_ch_pkt_send_retcode(a_avrs_ch->ch, 0, "SUCCESS");
-        } break;
-        case AVRS_CH_PKT_CLUSTER_TYPE_DESTROY:{
-            avrs_cluster_t * l_cluster = s_get_cluster_from_pkt_and_verify_sign(a_avrs_ch, a_pkt, a_pkt_args_size);
-            if( !l_cluster)
-                break;
-            avrs_cluster_delete(l_cluster);
-            avrs_ch_pkt_send_retcode(a_avrs_ch->ch, 0, "SUCCESS");
-        } break;
-        case AVRS_CH_PKT_CLUSTER_TYPE_CHANGE:{
-            avrs_cluster_t * l_cluster = s_get_cluster_from_pkt_and_verify_sign(a_avrs_ch, a_pkt, a_pkt_args_size);
-            if( !l_cluster)
-                break;
-        } break;
-        case AVRS_CH_PKT_CLUSTER_TYPE_INFO:{
-            dap_hash_fast_t l_member_id = {};
-            avrs_cluster_t * l_cluster = s_get_cluster_from_pkt_and_member_id(a_avrs_ch, a_pkt, a_pkt_args_size,&l_member_id);
-            if( !l_cluster)
-                break;
-        } break;
-        case AVRS_CH_PKT_CLUSTER_TYPE_LIST:{
-            dap_hash_fast_t l_member_id = {};
-            avrs_cluster_t * l_cluster = s_get_cluster_from_pkt_and_member_id(a_avrs_ch, a_pkt, a_pkt_args_size,&l_member_id);
-            if( !l_cluster)
-                break;
-        } break;
-        case AVRS_CH_PKT_CLUSTER_TYPE_MEMBER_JOIN_REQUEST:{
-            dap_tsd_t * l_tsd = NULL;
-            dap_guuid_t l_cluster_guuid = {0};
-            bool l_sign_correct = false;
-            bool l_is_guuid = false;
-            dap_hash_fast_t l_member_id = {};
-            for( size_t l_tsd_offset = 0; l_tsd_offset <a_pkt_args_size ; l_tsd_offset += dap_tsd_size(l_tsd) ){
-                l_tsd = (dap_tsd_t *) (a_pkt->args + l_tsd_offset);
-                switch(l_tsd->type){
-                    case AVRS_CH_PKT_CLUSTER_ARG_GUUID: l_cluster_guuid = dap_tsd_get_scalar(l_tsd, dap_guuid_t); l_is_guuid = true; break;
-                    case AVRS_CH_PKT_CLUSTER_ARG_SIGN:{
-                        if( s_tsd_sign_pkt_verify(a_avrs_ch, l_tsd, l_tsd_offset, a_pkt, sizeof(*a_pkt), a_pkt_args_size) ){
-                            l_sign_correct = true;
-                            dap_sign_get_pkey_hash((dap_sign_t*) l_tsd->data ,&l_member_id);
-                        }else
-                            break;
-                    }break;
-                    default: log_it(L_WARNING, "Unknown cluster packet arg id 0x%04hu", l_tsd->type);
-                }
-
-                if(l_sign_correct) // Sign must be the last argument
-                    break;
-            }
-
-        } break;
-        case AVRS_CH_PKT_CLUSTER_TYPE_MEMBER_JOIN:{
-            avrs_cluster_t * l_cluster = s_get_cluster_from_pkt_and_verify_sign(a_avrs_ch, a_pkt, a_pkt_args_size);
-            if( !l_cluster)
-                break;
-        } break;
-        case AVRS_CH_PKT_CLUSTER_TYPE_MEMBER_LEFT:{
-            avrs_cluster_t * l_cluster = s_get_cluster_from_pkt_and_verify_sign(a_avrs_ch, a_pkt, a_pkt_args_size);
-            if( !l_cluster)
-                break;
-        } break;
-        case AVRS_CH_PKT_CLUSTER_TYPE_CONTENT_ADD:{
-            avrs_cluster_t * l_cluster = s_get_cluster_from_pkt_and_verify_sign(a_avrs_ch, a_pkt, a_pkt_args_size);
-            if( !l_cluster)
-                break;
-        }break;
-        case AVRS_CH_PKT_CLUSTER_TYPE_CONTENT_UPDATE:{
-            avrs_cluster_t * l_cluster = s_get_cluster_from_pkt_and_verify_sign(a_avrs_ch, a_pkt, a_pkt_args_size);
-            if( !l_cluster)
-                break;
-        }break;
-        case AVRS_CH_PKT_CLUSTER_TYPE_CONTENT_DEL:{
-            avrs_cluster_t * l_cluster = s_get_cluster_from_pkt_and_verify_sign(a_avrs_ch, a_pkt, a_pkt_args_size);
-            if( !l_cluster)
-                break;
-        }break;
-        case AVRS_CH_PKT_CLUSTER_TYPE_BALANCE_REQUEST:{
-            avrs_cluster_t * l_cluster = s_get_cluster_from_pkt_and_verify_sign(a_avrs_ch, a_pkt, a_pkt_args_size);
-            if( !l_cluster)
-                break;
-        }break;
-        case AVRS_CH_PKT_CLUSTER_TYPE_BALANCE_RESPONSE:{
-            avrs_cluster_t * l_cluster = s_get_cluster_from_pkt_and_verify_sign(a_avrs_ch, a_pkt, a_pkt_args_size);
-            if( !l_cluster)
-                break;
-        }break;
-        case AVRS_CH_PKT_CLUSTER_TYPE_ROUTE_ADD:{
-            avrs_cluster_t * l_cluster = s_get_cluster_from_pkt_and_verify_sign(a_avrs_ch, a_pkt, a_pkt_args_size);
-            if( !l_cluster)
-                break;
-        }break;
-        case AVRS_CH_PKT_CLUSTER_TYPE_ROUTE_DEL:{
-            avrs_cluster_t * l_cluster = s_get_cluster_from_pkt_and_verify_sign(a_avrs_ch, a_pkt, a_pkt_args_size);
-            if( !l_cluster)
-                break;
-        }break;
-        case AVRS_CH_PKT_CLUSTER_TYPE_ROUTE_FIND:{
-            avrs_cluster_t * l_cluster = s_get_cluster_from_pkt_and_verify_sign(a_avrs_ch, a_pkt, a_pkt_args_size);
-            if( !l_cluster)
-                break;
-        }break;
-        case AVRS_CH_PKT_CLUSTER_TYPE_ROUTE_CHECK:{
-            avrs_cluster_t * l_cluster = s_get_cluster_from_pkt_and_verify_sign(a_avrs_ch, a_pkt, a_pkt_args_size);
-            if( !l_cluster)
-                break;
-        }break;
-        default:{
-
-        }
-    }
 }
 
 /**
@@ -472,7 +243,7 @@ static inline void s_pkt_in_content(avrs_ch_t * a_avrs_ch, avrs_ch_pkt_content_t
 {
     avrs_content_t * l_content = avrs_session_get_content(PVT(a_avrs_ch)->session, a_pkt->content_id);
     if( !l_content){
-        avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_RETCODE_CONTENT_UNAVAILBLE, "NO_CONTENT_ID");
+        avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_ERROR_CONTENT_UNAVAILBLE, "NO_CONTENT_ID");
     };
 
 }

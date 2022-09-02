@@ -35,6 +35,7 @@
 #include <dap_time.h>
 
 #include "avrs_session.h"
+#include "avrs_content.h"
 #include "avrs_cluster.h"
 
 #define LOG_TAG "avrs_cluster"
@@ -42,6 +43,7 @@
 
 typedef struct avrs_cluster_pvt
 {
+    avrs_content_t * contents;
 } avrs_cluster_pvt_t;
 
 avrs_cluster_t * s_clusters = NULL;
@@ -50,6 +52,7 @@ avrs_cluster_t * s_clusters = NULL;
 
 static avrs_cluster_t * s_new();
 static int s_add(avrs_cluster_t * a_cluster);
+static inline int s_member_add(avrs_cluster_t * a_cluster, avrs_cluster_member_t * a_hh,  avrs_cluster_member_t* a_member);
 
 /**
  * @brief avrs_cluster_new
@@ -114,31 +117,56 @@ static int s_add(avrs_cluster_t * a_cluster)
 void avrs_cluster_delete(avrs_cluster_t * a_cluster)
 {
     // TODO s_cluster_by_id compression and optimization when delete
+    avrs_content_t * l_content, * l_tmp;
+    HASH_ITER(hh, PVT(a_cluster)->contents, l_content, l_tmp){
+        HASH_DELETE(hh, PVT(a_cluster)->contents, l_content);
+    }
+}
+
+/**
+ * @brief s_member_add
+ * @param a_cluster
+ * @param a_hh
+ * @param a_member
+ * @return
+ */
+static inline int s_member_add(avrs_cluster_t * a_cluster, avrs_cluster_member_t * a_hh,  avrs_cluster_member_t* a_member)
+{
+    avrs_cluster_member_t * l_check = NULL;
+    HASH_FIND(hh,a_hh,&a_member->id, sizeof(a_member->id), l_check);
+    if(l_check){
+        char l_member_id_str[DAP_HASH_FAST_SIZE*2+3];
+        dap_hash_fast_to_str(&a_member->id, l_member_id_str, sizeof(l_member_id_str));
+        log_it(L_WARNING, "Trying to add member %s but its already present in cluster ",
+                l_member_id_str);
+        return -1;
+    }
+    a_member->cluster = a_cluster;
+    HASH_ADD(hh, a_cluster->members, id, sizeof(a_member->id), a_member);
+    return 0;
 }
 
 /**
  * @brief avrs_cluster_member_add
  * @param a_cluster
- * @param a_member_sign
- * @param a_member_role
+ * @param a_member
  * @return
  */
-avrs_cluster_member_t* avrs_cluster_member_create(avrs_cluster_t * a_cluster, dap_hash_fast_t * a_member_id)
+int avrs_cluster_member_add(avrs_cluster_t * a_cluster,avrs_cluster_member_t* a_member)
 {
-    avrs_cluster_member_t * l_member = avrs_cluster_member_find(a_cluster, a_member_id);
-    if(l_member){
-        char l_member_id_str[DAP_HASH_FAST_SIZE*2+3];
-        dap_hash_fast_to_str(a_member_id, l_member_id_str, sizeof(l_member_id_str));
-        log_it(L_WARNING, "Trying to add member %s but its already present in cluster ",
-                l_member_id_str);
-        return NULL;
-    }
+    return s_member_add(a_cluster, a_cluster->members, a_member);
+}
 
-    l_member = DAP_NEW_Z(avrs_cluster_member_t);
-    l_member->cluster = a_cluster;
-    memcpy(&l_member->id, a_member_id, sizeof(l_member->id));
-    HASH_ADD(hh, a_cluster->members, id, sizeof(l_member->id), l_member);
-    return l_member;
+/**
+ * @brief avrs_cluster_member_request_add
+ * @param a_cluster
+ * @param a_member
+ * @return
+ */
+int avrs_cluster_member_request_add(avrs_cluster_t * a_cluster,avrs_cluster_member_t* a_member)
+{
+    return s_member_add(a_cluster, a_cluster->member_requests , a_member);
+
 }
 
 /**
@@ -149,6 +177,8 @@ void avrs_cluster_member_delete(avrs_cluster_member_t * a_member)
 {
     HASH_DELETE(hh, a_member->cluster->members, a_member);
     DAP_DELETE(a_member);
+    // TODO disconnect member when remove and send updates to other cluster members
+    // to let them to do the same
 }
 
 /**
@@ -162,5 +192,70 @@ avrs_cluster_member_t* avrs_cluster_member_find(avrs_cluster_t * a_cluster, dap_
     avrs_cluster_member_t * l_member = NULL;
     HASH_FIND(hh,a_cluster->members,a_member_id, sizeof(*a_member_id), l_member);
     return l_member;
+}
+
+/**
+ * @brief avrs_cluster_member_request_find
+ * @param a_cluster
+ * @param a_member_id
+ * @return
+ */
+avrs_cluster_member_t* avrs_cluster_member_request_find(avrs_cluster_t * a_cluster, dap_hash_fast_t * a_member_id)
+{
+    avrs_cluster_member_t * l_member = NULL;
+    HASH_FIND(hh,a_cluster->member_requests,a_member_id, sizeof(*a_member_id), l_member);
+    return l_member;
+}
+
+/**
+ * @brief avrs_cluster_member_request_remove
+ * @param a_cluster
+ * @param a_member
+ */
+void avrs_cluster_member_request_remove(avrs_cluster_t * a_cluster, avrs_cluster_member_t* a_member)
+{
+    HASH_DELETE(hh,a_cluster->member_requests, a_member);
+}
+
+/**
+ * @brief avrs_cluster_content_add
+ * @param a_cluster
+ * @param a_content
+ * @return
+ */
+int avrs_cluster_content_add(avrs_cluster_t * a_cluster,avrs_content_t * a_content)
+{
+    if ( ! avrs_cluster_content_find (a_content->cluster, &a_content->id) )
+        return -1;
+    HASH_ADD(hh, PVT(a_cluster)->contents, id, sizeof(a_content->id), a_content);
+    a_content->cluster = a_cluster;
+    return 0;
+}
+
+/**
+ * @brief avrs_cluster_content_remove
+ * @param a_content
+ * @return
+ */
+int avrs_cluster_content_remove(avrs_content_t * a_content)
+{
+    if(! a_content->cluster)
+        return -1;
+    if ( ! avrs_cluster_content_find (a_content->cluster, &a_content->id) )
+        return -2;
+    HASH_DELETE(hh, PVT(a_content->cluster)->contents, a_content );
+    return 0;
+}
+
+/**
+ * @brief avrs_cluster_content_find
+ * @param a_guuid
+ * @return
+ */
+avrs_content_t * avrs_cluster_content_find(avrs_cluster_t * a_cluster,dap_guuid_t * a_guuid)
+{
+    avrs_content_t * l_ret = NULL;
+    HASH_FIND(hh, PVT(a_cluster)->contents, a_guuid, sizeof(*a_guuid), l_ret );
+    return l_ret;
 }
 

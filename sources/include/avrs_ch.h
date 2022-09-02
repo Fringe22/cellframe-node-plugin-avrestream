@@ -22,6 +22,7 @@
 */
 #pragma once
 #include <dap_stream_ch.h>
+#include <dap_tsd.h>
 
 typedef struct avrs_ch{
     dap_stream_ch_t * ch;
@@ -32,3 +33,5 @@ typedef struct avrs_ch{
 
 int avrs_ch_init();
 void avrs_ch_deinit();
+
+bool avrs_ch_tsd_sign_pkt_verify(avrs_ch_t * a_avrs_ch, dap_tsd_t * a_tsd_sign, size_t a_tsd_offset, const void * a_pkt, size_t a_pkt_hdr_size, size_t a_pkt_args_size);

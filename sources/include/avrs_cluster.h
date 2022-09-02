@@ -31,6 +31,8 @@
 #include "dap_guiid.h"
 #include "avrs.h"
 
+typedef struct avrs_content avrs_content_t;
+
 typedef struct avrs_cluster avrs_cluster_t;
 typedef struct avrs_cluster_member_addr{
     dap_chain_net_id_t net_id;
@@ -85,13 +87,23 @@ typedef struct avrs_cluster
     byte_t pvt[];
 } avrs_cluster_t;
 
+// Cluster common funcs
 avrs_cluster_t *avrs_cluster_new(avrs_cluster_options_t * a_options);
 avrs_cluster_t *avrs_cluster_new_from(dap_guuid_t a_guuid, avrs_cluster_options_t * a_options);
 void avrs_cluster_delete(avrs_cluster_t * a_cluster);
-
 avrs_cluster_t *avrs_cluster_find(dap_guuid_t a_guuid);
 
-avrs_cluster_member_t* avrs_cluster_member_create(avrs_cluster_t * a_cluster, dap_hash_fast_t * a_member_id);
+// Member funcs
+int avrs_cluster_member_add(avrs_cluster_t * a_cluster,avrs_cluster_member_t* a_member);
 avrs_cluster_member_t* avrs_cluster_member_find(avrs_cluster_t * a_cluster, dap_hash_fast_t * a_member_id);
 void avrs_cluster_member_delete(avrs_cluster_member_t * a_member);
 
+/// Member request funcs
+int avrs_cluster_member_request_add(avrs_cluster_t * a_cluster,avrs_cluster_member_t* a_member);
+avrs_cluster_member_t* avrs_cluster_member_request_find(avrs_cluster_t * a_cluster, dap_hash_fast_t * a_member_id);
+void avrs_cluster_member_request_remove(avrs_cluster_t * a_cluster, avrs_cluster_member_t* a_member);
+
+/// Cluster content funcs
+int avrs_cluster_content_add(avrs_cluster_t * a_cluster,avrs_content_t * a_content);
+int avrs_cluster_content_remove(avrs_content_t * a_content);
+avrs_content_t * avrs_cluster_content_find(avrs_cluster_t * a_cluster,dap_guuid_t * a_guiid);

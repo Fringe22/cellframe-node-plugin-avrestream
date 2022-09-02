@@ -27,6 +27,7 @@
 #include "avrs.h"
 #include "avrs_cluster.h"
 #include "avrs_session.h"
+#include "uthash.h"
 
 typedef enum avrs_content_state
 {
@@ -36,9 +37,11 @@ typedef enum avrs_content_state
 } avrs_content_state_t;
 typedef uint8_t avrs_content_state_packed_t;
 
+
 typedef struct avrs_content
 {
-    dap_hash_fast_t hash;
+    dap_guuid_t id; // Unique ID
+    avrs_cluster_t * cluster; // Cluster wich content belongs to
     union{ // Type specifics
         union {
             struct // Local file
@@ -71,14 +74,25 @@ typedef struct avrs_content
             };
         } remote;
     } source;
-    bool is_live; // Is it live streaming
-    bool is_local; // Has it local source
-    bool is_native; // Is it native protocol streaming or not
+    uint32_t flags;
 
-    char * codec; // Source codec name. NULL means need autodetect
-    char * reencode; // Reencode stream. NULL means nothing to do with
+    char *flows; // Flows - audio, video, command, meta, text and etc
+    size_t flows_number; // Flows number
+
+    char ** flow_codecs; // Source codecs name. NULL means need autodetect
+    char ** flow_reencodes; // Reencode flows. NULL means nothing to do with
+
+    UT_hash_handle hh;
 } avrs_content_t;
 
+// Is it live streaming
+#define AVRS_CONTENT_FLAG_LIVE         0x00000001
+// Has it local source
+#define AVRS_CONTENT_FLAG_LOCAL        0x00000002
+// Is it native protocol streaming or not
+#define AVRS_CONTENT_FLAG_NATIVE       0x00000004
+// Is it proxy for other content
+#define AVRS_CONTENT_FLAG_PROXY        0x00000008
 /**
  * @brief avr_content_state_str
  * @param a_state
@@ -94,3 +108,5 @@ static inline const char* avr_content_state_str(avrs_content_state_t a_state)
     }
 }
 
+avrs_content_t * avrs_content_new(uint32_t a_flags, char a_flows[]);
+void avrs_content_delete(avrs_content_t * a_content);
