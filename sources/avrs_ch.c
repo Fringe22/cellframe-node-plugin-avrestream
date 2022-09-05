@@ -266,13 +266,22 @@ bool avrs_ch_tsd_sign_pkt_verify(avrs_ch_t * a_avrs_ch, dap_tsd_t * a_tsd_sign, 
  */
 static inline void s_pkt_in_content(avrs_ch_t * a_avrs_ch, avrs_ch_pkt_content_t * a_pkt, size_t a_pkt_data_size)
 {
-    avrs_content_t * l_content = avrs_session_get_content(a_avrs_ch->session, a_pkt->content_id);
-    if( !l_content){
+    avrs_session_content_t * l_content_session = avrs_session_get_content(a_avrs_ch->session, a_pkt->content_id);
+    if( !l_content_session){
         avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_ERROR_CONTENT_UNAVAILBLE, "NO_CONTENT_ID");
-    };
+        return;
+    }
+    if(! (l_content_session->flags & AVRS_SESSION_CONTENT_FLAG_STREAMING_IN) ){
+        avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_ERROR_CONTENT_UNAVAILBLE, "CONTENT_HAS_NO_FLAG_STREAMING_IN");
+        return;
+    }
+
+    if ( avrs_session_content_in_data(a_avrs_ch->session, l_content_session, a_pkt->data, a_pkt_data_size) != 0 ){
+        avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_ERROR_CONTENT_CORRUPTED, "CONTENT_PACKET_CANT_BE_PROCESSED");
+    }
 
     for(size_t i = 0; i < s_pkt_in_content_callbacks_size; i++)
-        s_pkt_in_content_callbacks[i] (a_avrs_ch,l_content, a_pkt, a_pkt_data_size);
+        s_pkt_in_content_callbacks[i] (a_avrs_ch,l_content_session, a_pkt, a_pkt_data_size);
 }
 
 
@@ -286,24 +295,34 @@ static void s_ch_callback_pkt_out(dap_stream_ch_t * a_ch, void * a_arg)
 {
     dap_stream_ch_pkt_t * l_ch_pkt = (dap_stream_ch_pkt_t *) a_arg;
     avrs_ch_t * l_avrs_ch = AVRS_CH(a_ch);
+
+    // Not sure how it can happens
     if(l_ch_pkt){
         log_it(L_CRITICAL, "Received NULL packet in pkt_in callback");
         return;
     }
+
+    // Check if session is opened or not
     avrs_session_t * l_session = l_avrs_ch->session;
     if(! l_session){
         log_it(L_WARNING, "Session is not open, nothing to stream out");
         dap_stream_ch_set_ready_to_write_unsafe(a_ch, false);
         return;
     }
-    for(size_t i = 0; i < l_session->content_id_size; i++ ){
-        size_t l_pkt_data_size = avrs_session_content_pkt_data_size(l_session, i);
+
+    // Go through all session content
+    for(uint32_t i = 0; i < l_session->content_size; i++ ){
+        avrs_session_content_t * l_session_content = &l_session->content[i];
+        if(!l_session_content->content  ||  ! (l_session_content->flags & AVRS_SESSION_CONTENT_FLAG_STREAMING_OUT )) // Was removed or its not streaming out
+            continue;
+
+        size_t l_pkt_data_size = avrs_session_content_out_data_size(l_session, l_session_content);
         avrs_ch_pkt_content_t *l_pkt = DAP_NEW_STACK_SIZE(avrs_ch_pkt_content_t, sizeof(avrs_ch_pkt_content_t)+ l_pkt_data_size);
         l_pkt->content_id = i;
-        l_pkt->type = avrs_session_content_pkt_type(l_session, i);
-        l_pkt_data_size = avrs_session_content_pkt_data_copy(l_session, i, l_pkt->data);
+        l_pkt->type = avrs_session_content_out_pkt_type(l_session, l_session_content);
+        l_pkt_data_size = avrs_session_content_out_data_copy(l_session, l_session_content, l_pkt->data);
 
-        avrs_session_content_pkt_next(l_session, i);
+        avrs_session_content_out_pkt_next(l_session, l_session_content);
     }
-    avrs_session_content_postproc(l_session);
+    avrs_session_content_out_postproc(l_session);
 }

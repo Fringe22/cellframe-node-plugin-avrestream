@@ -27,8 +27,10 @@
 #include <sys/_pthread/_pthread_rwlock_t.h>
 #include "avrs.h"
 #include "avrs_cluster.h"
-#include "avrs_session.h"
+//#include "avrs_session.h"
 #include "uthash.h"
+
+typedef struct avrs_session avrs_session_t;
 
 typedef enum avrs_content_state
 {
@@ -88,6 +90,7 @@ typedef struct avrs_content
 
     UT_hash_handle hh;
 } avrs_content_t;
+
 
 // Is it live streaming
 #define AVRS_CONTENT_FLAG_LIVE         0x00000001

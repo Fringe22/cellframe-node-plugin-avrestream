@@ -55,8 +55,8 @@ avrs_session_t * avrs_session_open( dap_hash_fast_t * a_session_id)
     l_session->cluster_id_size_max = 0x0f;
     l_session->cluster = DAP_NEW_Z_SIZE(avrs_cluster_t*,sizeof(avrs_cluster_t*)* l_session->cluster_id_size_max);
 
-    l_session->content_id_size_max = 0xff;
-    l_session->content = DAP_NEW_Z_SIZE(avrs_content_t*,sizeof(avrs_content_t*)* l_session->content_id_size_max);
+    l_session->content_size_max = 0xff;
+    l_session->content = DAP_NEW_Z_SIZE(avrs_session_content_t,sizeof(avrs_session_content_t)* l_session->content_size_max);
 
     pthread_rwlock_wrlock( &s_sessions_rwlock);
     HASH_ADD(hh, s_sessions, id, sizeof(l_session->id), l_session);
@@ -94,56 +94,68 @@ void avrs_session_delete(avrs_session_t * a_session)
     DAP_DELETE(a_session);
 }
 
-/**
- * @brief avrs_session_content_pkt_data_size
- * @param a_session
- * @param a_content_id
- * @return
- */
-size_t avrs_session_content_pkt_data_size(avrs_session_t *a_session, size_t a_content_id)
+
+int avrs_session_content_in_data(avrs_session_t *a_session, avrs_session_content_t * a_session_content,const void * a_data, size_t a_data_size)
 {
     return 0;
 }
 
-/**
- * @brief avrs_session_content_pkt_data_copy
- * @param a_session
- * @param a_content_id
- * @param a_pkt_data
- * @return
- */
-size_t avrs_session_content_pkt_data_copy(avrs_session_t *a_session, size_t a_content_id, void * a_pkt_data)
-{
-    return 0;
-}
 
 /**
- * @brief avrs_session_content_pkt_type
+ * @brief avrs_session_content_postproc
  * @param a_session
- * @param a_content_id
- * @return
+ * @param a_session_content
  */
-uint8_t avrs_session_content_pkt_type(avrs_session_t *a_session,  size_t a_content_id)
+int avrs_session_content_out_prepare(avrs_session_t *a_session,  avrs_session_content_t * a_session_content)
 {
     return 0;
-}
-
-/**
- * @brief avrs_session_content_pkt_next
- * @param a_session
- * @param a_content_id
- * @return
- */
-size_t avrs_session_content_pkt_next(avrs_session_t *a_session,  size_t a_content_id)
-{
-   return 0;
 }
 
 /**
  * @brief avrs_session_content_postproc
  * @param a_session
+ * @param a_session_content
  */
-void avrs_session_content_postproc(avrs_session_t *a_session)
+size_t avrs_session_content_out_data_size(avrs_session_t *a_session,  avrs_session_content_t * a_session_content)
 {
+    return 0;
+}
 
+/**
+ * @brief avrs_session_content_postproc
+ * @param a_session
+ * @param a_session_content
+ */
+uint8_t avrs_session_content_out_pkt_type(avrs_session_t *a_session,  avrs_session_content_t * a_session_content)
+{
+    return 0;
+}
+
+/**
+ * @brief avrs_session_content_postproc
+ * @param a_session
+ * @param a_session_content
+ */
+size_t avrs_session_content_out_data_copy(avrs_session_t *a_session,  avrs_session_content_t * a_session_content, void * a_pkt_data)
+{
+    return 0;
+}
+
+/**
+ * @brief avrs_session_content_postproc
+ * @param a_session
+ * @param a_session_content
+ */
+size_t avrs_session_content_out_pkt_next(avrs_session_t *a_session,  avrs_session_content_t * a_session_content)
+{
+    return 0;
+}
+
+/**
+ * @brief avrs_session_content_postproc
+ * @param a_session
+ * @param a_session_content
+ */
+void avrs_session_content_out_postproc(avrs_session_t *a_session)
+{
 }

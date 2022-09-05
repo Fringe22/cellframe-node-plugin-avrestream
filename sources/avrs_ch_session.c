@@ -110,8 +110,8 @@ void avrs_ch_pkt_in_session(avrs_ch_t * a_avrs_ch,avrs_ch_pkt_session_t * a_pkt,
             a_avrs_ch->session = NULL;
         } break;
         case AVRS_CH_PKT_SESSION_TYPE_CONTENT_ADD:{
-            if( l_session->content_id_size == l_session->content_id_size_max ){
-                log_it(L_WARNING, "We reached maximum size %zd of contents for session",  l_session->content_id_size_max );
+            if( l_session->content_size == l_session->content_size_max ){
+                log_it(L_WARNING, "We reached maximum size %u of contents for session",  l_session->content_size_max );
                 avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_ERROR_SESSION_CONTENT_ID_WRONG , "SESSION_CONTENT_MAXIMUM");
                 break;
             }
@@ -124,13 +124,13 @@ void avrs_ch_pkt_in_session(avrs_ch_t * a_avrs_ch,avrs_ch_pkt_session_t * a_pkt,
             }
             avrs_content_t * l_content = l_content_req.content;
             assert(l_content);
-            size_t l_content_id = l_session->content_id_size;
-            l_session->content[l_session->content_id_size] = l_content;
-            l_session->content_id_size++;
-            if ( l_session->content_id_size_max == l_session->content_id_size){
-                if( l_session->content_id_size < SIZE_T_MAX - 0xff ){
-                    l_session->content_id_size_max += 0xff;
-                    l_session->content = DAP_REALLOC(l_session->content, sizeof(avrs_content_t*) * l_session->content_id_size_max);
+            size_t l_content_id = l_session->content_size;
+            l_session->content[l_session->content_size].content = l_content;
+            l_session->content_size++;
+            if ( l_session->content_size_max == l_session->content_size){
+                if( l_session->content_size < UINT32_MAX - 0xff ){
+                    l_session->content_size_max += 0xff;
+                    l_session->content = DAP_REALLOC(l_session->content, sizeof(avrs_content_t*) * l_session->content_size_max);
                 }
             }
             char l_content_id_str[32];
@@ -146,24 +146,24 @@ void avrs_ch_pkt_in_session(avrs_ch_t * a_avrs_ch,avrs_ch_pkt_session_t * a_pkt,
                 break;
             }
 
-            if(l_content_id > l_session->content_id_size){
+            if(l_content_id > l_session->content_size){
                 log_it(L_WARNING, "Content id too big");
                 avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_ERROR_SESSION_CONTENT_ID_WRONG , "SESSION_CONTENT_ID_TOO_BIG");
                 break;
             }
 
-            avrs_content_t * l_content = l_session->content[l_content_id];
+            avrs_content_t * l_content = l_session->content[l_content_id].content;
             if(!l_content){
                 log_it(L_WARNING, "Content already removed");
                 avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_ERROR_SESSION_CONTENT_ID_WRONG , "SESSION_CONTENT_ID_ALREADY_REMOVED");
                 break;
             }
 
-            l_session->content[l_content_id] = NULL;
+            l_session->content[l_content_id].content = NULL;
 
             // If it was last just reduce the array top
-            if(l_content_id + 1 == l_session->content_id_size )
-                l_session->content_id_size--;
+            if(l_content_id + 1 == l_session->content_size )
+                l_session->content_size--;
 
             // TODO compress content array or add any other optimization
 

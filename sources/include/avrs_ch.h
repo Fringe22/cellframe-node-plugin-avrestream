@@ -36,7 +36,8 @@ typedef struct avrs_ch{
 } avrs_ch_t;
 #define AVRS_CH(a) ((avrs_ch_t *) ((a)->internal) )
 
-typedef int (*avrs_ch_pkt_content_callback_t)(avrs_ch_t *a_avrs_ch, avrs_content_t * a_content,
+typedef struct avrs_session_content avrs_session_content_t;
+typedef int (*avrs_ch_pkt_content_callback_t)(avrs_ch_t *a_avrs_ch, avrs_session_content_t * a_content_session,
                                               avrs_ch_pkt_content_t * a_pkt, size_t a_pkt_data_size );
 
 int avrs_ch_init();

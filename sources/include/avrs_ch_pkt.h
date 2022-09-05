@@ -148,4 +148,5 @@ typedef struct avrs_ch_pkt_retcode{
 
 
 int avrs_ch_pkt_send_retcode(dap_stream_ch_t * a_ch, int a_code, const char * a_text);
-int avrs_ch_pkt_send_cluster(dap_stream_ch_t * a_ch,uint8_t a_type, const void * a_args, size_t a_args_size );
+int avrs_ch_pkt_send_cluster(dap_stream_ch_t * a_ch, uint8_t a_type, const void * a_args, size_t a_args_size );
+int avrs_ch_pkt_send_content(dap_stream_ch_t * a_ch, uint8_t a_type, uint32_t content_id, const void *a_data, size_t a_data_size);

@@ -68,3 +68,25 @@ int avrs_ch_pkt_send_cluster(dap_stream_ch_t * a_ch,uint8_t a_type, const void *
         return -1;
 
 }
+
+/**
+ * @brief avrs_ch_pkt_send_content
+ * @param a_ch
+ * @param a_type
+ * @param content_id
+ * @param a_data
+ * @param a_data_size
+ * @return
+ */
+int avrs_ch_pkt_send_content(dap_stream_ch_t * a_ch, uint8_t a_type, uint32_t content_id, const void *a_data, size_t a_data_size)
+{
+    size_t l_pkt_content_size = sizeof(avrs_ch_pkt_content_t) + a_data_size;
+    avrs_ch_pkt_content_t * l_pkt_content = DAP_NEW_STACK_SIZE(avrs_ch_pkt_content_t, l_pkt_content_size);
+    memset(l_pkt_content,0, sizeof(avrs_ch_pkt_content_t));
+    l_pkt_content->type = a_type;
+    memcpy(l_pkt_content->data, a_data, a_data_size);
+    if ( dap_stream_ch_pkt_write_unsafe(a_ch,'c',l_pkt_content,l_pkt_content_size) == l_pkt_content_size )
+        return 0;
+    else
+        return -1;
+}

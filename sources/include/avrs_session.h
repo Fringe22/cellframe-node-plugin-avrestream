@@ -21,17 +21,28 @@
  along with any AVReStream based project.  If not, see <http://www.gnu.org/licenses/>.
 */
 #pragma once
+#include "avrs_content.h"
 #include "uthash.h"
 #include <dap_common.h>
 #include <dap_hash.h>
 #include <dap_enc_key.h>
 #include <dap_sign.h>
+#include <stdint.h>
 #include "avrs.h"
 #include "avrs_ch.h"
 
 typedef struct avrs_content avrs_content_t;
 typedef struct avrs_cluster avrs_cluster_t;
 typedef struct avrs_cluster_member avrs_cluster_member_t;
+
+typedef struct avrs_session_content{
+    avrs_content_t *content;
+    avrs_content_state_t state;
+    uint32_t flags;
+} avrs_session_content_t;
+#define AVRS_SESSION_CONTENT_FLAG_STREAMING_OUT  0x00000001
+#define AVRS_SESSION_CONTENT_FLAG_STREAMING_IN  0x00000002
+
 typedef struct avrs_session{
     dap_hash_fast_t id; // ID is remote client's pkey hash to identifiy strong this
 
@@ -44,10 +55,10 @@ typedef struct avrs_session{
     size_t cluster_id_size;
     size_t cluster_id_size_max;
 
-    // Content dynamic array
-    avrs_content_t **content;
-    size_t content_id_size;
-    size_t content_id_size_max;
+    // Content out dynamic array
+    avrs_session_content_t * content;
+    uint32_t content_size;
+    uint32_t content_size_max;
 
 
     UT_hash_handle hh;
@@ -63,10 +74,10 @@ void avrs_session_delete(avrs_session_t * a_session);
  * @param a_content_id
  * @return
  */
-static inline avrs_content_t * avrs_session_get_content(avrs_session_t *a_session, uint32_t a_content_id)
+static inline avrs_session_content_t * avrs_session_get_content(avrs_session_t *a_session, uint32_t a_content_id)
 {
-    if(a_content_id < a_session->content_id_size_max )
-        return a_session->content[a_content_id];
+    if(a_content_id < a_session->content_size )
+        return &a_session->content[a_content_id];
     else
         return NULL;
 }
@@ -85,8 +96,10 @@ static inline avrs_cluster_t * avrs_session_get_cluster(avrs_session_t *a_sessio
         return NULL;
 }
 
-size_t avrs_session_content_pkt_data_size(avrs_session_t *a_session,  size_t a_content_id);
-uint8_t avrs_session_content_pkt_type(avrs_session_t *a_session,  size_t a_content_id);
-size_t avrs_session_content_pkt_data_copy(avrs_session_t *a_session,  size_t a_content_id, void * a_pkt_data);
-size_t avrs_session_content_pkt_next(avrs_session_t *a_session,  size_t a_content_id);
-void avrs_session_content_postproc(avrs_session_t *a_session);
+int avrs_session_content_in_data(avrs_session_t *a_session, avrs_session_content_t * a_session_content,  const void * a_data, size_t a_data_size);
+int avrs_session_content_out_prepare(avrs_session_t *a_session,  avrs_session_content_t * a_session_content);
+size_t avrs_session_content_out_data_size(avrs_session_t *a_session,  avrs_session_content_t * a_session_content);
+uint8_t avrs_session_content_out_pkt_type(avrs_session_t *a_session,  avrs_session_content_t * a_session_content);
+size_t avrs_session_content_out_data_copy(avrs_session_t *a_session,  avrs_session_content_t * a_session_content, void * a_pkt_data);
+size_t avrs_session_content_out_pkt_next(avrs_session_t *a_session,  avrs_session_content_t * a_session_content);
+void avrs_session_content_out_postproc(avrs_session_t *a_session);
