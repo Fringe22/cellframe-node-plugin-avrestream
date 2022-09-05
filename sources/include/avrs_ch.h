@@ -23,15 +23,25 @@
 #pragma once
 #include <dap_stream_ch.h>
 #include <dap_tsd.h>
+#include "avrs_ch_pkt.h"
+#include "avrs_cluster.h"
 
+typedef struct avrs_session avrs_session_t;
 typedef struct avrs_ch{
     dap_stream_ch_t * ch;
+    avrs_session_t * session;
+
     void * _inheritor;
     byte_t _pvt[];
 } avrs_ch_t;
 #define AVRS_CH(a) ((avrs_ch_t *) ((a)->internal) )
 
+typedef int (*avrs_ch_pkt_content_callback_t)(avrs_ch_t *a_avrs_ch, avrs_content_t * a_content,
+                                              avrs_ch_pkt_content_t * a_pkt, size_t a_pkt_data_size );
+
 int avrs_ch_init();
 void avrs_ch_deinit();
 
 bool avrs_ch_tsd_sign_pkt_verify(avrs_ch_t * a_avrs_ch, dap_tsd_t * a_tsd_sign, size_t a_tsd_offset, const void * a_pkt, size_t a_pkt_hdr_size, size_t a_pkt_args_size);
+
+void avrs_ch_pkt_in_content_add_callback(avrs_ch_pkt_content_callback_t a_callback);

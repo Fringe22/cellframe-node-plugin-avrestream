@@ -24,6 +24,7 @@
 #include <MacTypes.h>
 #include <dap_hash.h>
 #include <dap_cbuf.h>
+#include <sys/_pthread/_pthread_rwlock_t.h>
 #include "avrs.h"
 #include "avrs_cluster.h"
 #include "avrs_session.h"
@@ -41,6 +42,7 @@ typedef uint8_t avrs_content_state_packed_t;
 typedef struct avrs_content
 {
     dap_guuid_t id; // Unique ID
+    pthread_rwlock_t rwlock;
     avrs_cluster_t * cluster; // Cluster wich content belongs to
     dap_hash_fast_t owner_hash;
     avrs_cluster_member_t * owner;
@@ -83,7 +85,6 @@ typedef struct avrs_content
     size_t flows_number; // Flows number
 
     char ** flow_codecs; // Source codecs name. NULL means need autodetect
-    char ** flow_reencodes; // Reencode flows. NULL means nothing to do with
 
     UT_hash_handle hh;
 } avrs_content_t;
@@ -111,5 +112,5 @@ static inline const char* avr_content_state_str(avrs_content_state_t a_state)
     }
 }
 
-avrs_content_t * avrs_content_new(uint32_t a_flags, const char a_flows[]);
+avrs_content_t * avrs_content_new();
 void avrs_content_delete(avrs_content_t * a_content);

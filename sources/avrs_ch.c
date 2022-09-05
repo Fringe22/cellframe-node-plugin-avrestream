@@ -34,6 +34,7 @@
 
 #include "avrs_ch.h"
 #include "avrs_ch_cluster.h"
+#include "avrs_ch_session.h"
 #include "dap_guiid.h"
 #include "dap_hash.h"
 #include "dap_sign.h"
@@ -44,8 +45,13 @@
 #define LOG_TAG "avrs_ch"
 
 typedef struct avrs_ch_pvt{
-    avrs_session_t * session;
+    byte_t padding[8];
 } avrs_ch_pvt_t;
+
+// Content callbacks
+avrs_ch_pkt_content_callback_t * s_pkt_in_content_callbacks = NULL;
+size_t s_pkt_in_content_callbacks_size = 0;
+
 
 #define PVT(a) ((avrs_ch_pvt_t*)(a->_pvt))
 
@@ -55,7 +61,6 @@ static void s_ch_callback_pkt_in(dap_stream_ch_t * a_ch, void * a_arg);
 static void s_ch_callback_pkt_out(dap_stream_ch_t * a_ch, void * a_arg);
 
 static inline void s_pkt_in_content(avrs_ch_t * a_avrs_ch, avrs_ch_pkt_content_t * a_pkt, size_t a_pkt_data_size);
-static inline void s_pkt_in_session(avrs_ch_t * a_avrs_ch, avrs_ch_pkt_session_t * a_pkt, size_t a_pkt_args_size);
 static inline void s_pkt_in_retcode(avrs_ch_t * a_avrs_ch, int32_t a_code, const char * a_text);
 
 
@@ -76,6 +81,24 @@ void avrs_ch_deinit()
 {
 
 }
+
+/**
+ * @brief avrs_ch_pkt_in_content_add_callback
+ * @param a_callback
+ */
+void avrs_ch_pkt_in_content_add_callback(avrs_ch_pkt_content_callback_t a_callback)
+{
+    s_pkt_in_content_callbacks_size++;
+    if (s_pkt_in_content_callbacks)
+        s_pkt_in_content_callbacks = DAP_REALLOC(s_pkt_in_content_callbacks, s_pkt_in_content_callbacks_size * sizeof(avrs_ch_pkt_content_callback_t));
+    else
+        s_pkt_in_content_callbacks = DAP_NEW_SIZE(avrs_ch_pkt_content_callback_t, s_pkt_in_content_callbacks_size * sizeof(avrs_ch_pkt_content_callback_t));
+
+    s_pkt_in_content_callbacks[s_pkt_in_content_callbacks_size-1] = a_callback;
+}
+
+
+
 
 /**
  * @brief s_ch_callback_new
@@ -123,6 +146,8 @@ static void s_ch_callback_pkt_in(dap_stream_ch_t * a_ch, void * a_arg)
             avrs_ch_pkt_cluster_t * l_pkt = (avrs_ch_pkt_cluster_t *) l_ch_pkt->data;
             size_t l_pkt_args_size = l_ch_pkt->hdr.size - sizeof(avrs_ch_pkt_cluster_t);
             avrs_ch_pkt_in_cluster(l_avrs_ch,l_pkt, l_pkt_args_size);
+
+
         };
         case 'S':{ // Session control packet
             if(l_ch_pkt->hdr.size < sizeof(avrs_ch_pkt_session_t) ){
@@ -132,10 +157,10 @@ static void s_ch_callback_pkt_in(dap_stream_ch_t * a_ch, void * a_arg)
             }
             avrs_ch_pkt_session_t * l_pkt = (avrs_ch_pkt_session_t *) l_ch_pkt->data;
             size_t l_pkt_args_size = l_ch_pkt->hdr.size - sizeof(avrs_ch_pkt_session_t);
-            s_pkt_in_session(l_avrs_ch,l_pkt, l_pkt_args_size);
+            avrs_ch_pkt_in_session(l_avrs_ch,l_pkt, l_pkt_args_size);
         };
         case 'c':{ // Content packet
-            if(!PVT(l_avrs_ch)->session ){// No session, we do nothing
+            if(!l_avrs_ch->session ){// No session, we do nothing
                 debug_if( g_avrs_debug_more, L_WARNING, "Current stream channel connection has no active AVRS session");
                 break;
             }
@@ -241,45 +266,16 @@ bool avrs_ch_tsd_sign_pkt_verify(avrs_ch_t * a_avrs_ch, dap_tsd_t * a_tsd_sign, 
  */
 static inline void s_pkt_in_content(avrs_ch_t * a_avrs_ch, avrs_ch_pkt_content_t * a_pkt, size_t a_pkt_data_size)
 {
-    avrs_content_t * l_content = avrs_session_get_content(PVT(a_avrs_ch)->session, a_pkt->content_id);
+    avrs_content_t * l_content = avrs_session_get_content(a_avrs_ch->session, a_pkt->content_id);
     if( !l_content){
         avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_ERROR_CONTENT_UNAVAILBLE, "NO_CONTENT_ID");
     };
 
+    for(size_t i = 0; i < s_pkt_in_content_callbacks_size; i++)
+        s_pkt_in_content_callbacks[i] (a_avrs_ch,l_content, a_pkt, a_pkt_data_size);
 }
 
-/**
- * @brief s_pkt_in_session
- * @param a_avrs_ch
- * @param a_pkt
- * @param a_pkt_args_size
- */
-static inline void s_pkt_in_session(avrs_ch_t * a_avrs_ch,avrs_ch_pkt_session_t * a_pkt, size_t a_pkt_args_size)
-{
-    switch(a_pkt->type){
-        case AVRS_CH_PKT_SESSION_TYPE_OPEN:{
-        } break;
-        case AVRS_CH_PKT_SESSION_TYPE_UPDATE:{
-        } break;
-        case AVRS_CH_PKT_SESSION_TYPE_CLOSE:{
-        } break;
-        case AVRS_CH_PKT_SESSION_TYPE_CONTENT_ADD:{
-        } break;
-        case AVRS_CH_PKT_SESSION_TYPE_CONTENT_DEL:{
-        } break;
-        case AVRS_CH_PKT_SESSION_TYPE_CONTENT_UPDATE:{
-        } break;
-        case AVRS_CH_PKT_SESSION_TYPE_CLUSTER_ADD:{
-        } break;
-        case AVRS_CH_PKT_SESSION_TYPE_CLUSTER_DEL:{
-        } break;
-        case AVRS_CH_PKT_SESSION_TYPE_CLUSTER_UPDATE:{
-        } break;
-        default:{
 
-        }
-    }
-}
 
 /**
  * @brief s_ch_callback_pkt_out
@@ -294,7 +290,7 @@ static void s_ch_callback_pkt_out(dap_stream_ch_t * a_ch, void * a_arg)
         log_it(L_CRITICAL, "Received NULL packet in pkt_in callback");
         return;
     }
-    avrs_session_t * l_session = PVT(l_avrs_ch)->session;
+    avrs_session_t * l_session = l_avrs_ch->session;
     if(! l_session){
         log_it(L_WARNING, "Session is not open, nothing to stream out");
         dap_stream_ch_set_ready_to_write_unsafe(a_ch, false);

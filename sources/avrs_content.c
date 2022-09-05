@@ -24,6 +24,7 @@
 #include "avrs_content.h"
 #include "dap_strfuncs.h"
 #include "uthash.h"
+#include <pthread.h>
 
 #define LOG_TAG "avrs_content"
 
@@ -33,14 +34,10 @@
  * @param a_flows
  * @return
  */
-avrs_content_t * avrs_content_new(uint32_t a_flags, const char a_flows[])
+avrs_content_t * avrs_content_new()
 {
     avrs_content_t * l_ret = DAP_NEW_Z(avrs_content_t);
-
-    l_ret->flows_number = strlen(a_flows);
-    l_ret->flows = dap_strdup(a_flows);
-    l_ret->flow_codecs = DAP_NEW_Z_SIZE(char*, sizeof(char*) * l_ret->flows_number);
-    l_ret->flow_reencodes = DAP_NEW_Z_SIZE(char*, sizeof(char*) * l_ret->flows_number);
+    pthread_rwlock_init(&l_ret->rwlock, NULL);
     return l_ret;
 }
 
@@ -51,13 +48,15 @@ avrs_content_t * avrs_content_new(uint32_t a_flags, const char a_flows[])
 void avrs_content_delete(avrs_content_t * a_content)
 {
     assert(a_content);
+    if(a_content->cluster)
+        avrs_cluster_content_remove(a_content);
+
     if(a_content->flows)
         DAP_DELETE(a_content->flows);
     if(a_content->flow_codecs)
         DAP_DELETE(a_content->flow_codecs);
-    if(a_content->flow_reencodes)
-        DAP_DELETE(a_content->flow_reencodes );
 
-    avrs_cluster_content_remove(a_content);
+
+    pthread_rwlock_destroy(&a_content->rwlock);
     DAP_DELETE(a_content);
 }

@@ -74,13 +74,20 @@
 
 // Content argument types
 #define AVRS_CH_PKT_CLUSTER_ARG_CONTENT_ID                0x0030
-#define AVRS_CH_PKT_CLUSTER_ARG_CONTENT_CODEC_AUDIO       0x0031
-#define AVRS_CH_PKT_CLUSTER_ARG_CONTENT_CODEC_VIDEO       0x0032
-#define AVRS_CH_PKT_CLUSTER_ARG_CONTENT_REENCODE_AUDIO    0x0031
-#define AVRS_CH_PKT_CLUSTER_ARG_CONTENT_REENCODE_VIDEO    0x0032
+#define AVRS_CH_PKT_CLUSTER_ARG_CONTENT_TITEL             0x0031
+#define AVRS_CH_PKT_CLUSTER_ARG_CONTENT_FLOWS             0x0033
+#define AVRS_CH_PKT_CLUSTER_ARG_CONTENT_FLOW_CODEC        0x0034
+// Flow TSD section
+typedef struct avrs_ch_pkt_tsd_flow
+{
+    uint8_t id; // Flow number
+    byte_t data[];
+} DAP_ALIGN_PACKED avrs_ch_pkt_tsd_flow_t;
+
 // Cluster packet signature, have to be in the end of arg list
 // and signs everythign before the packet
 #define AVRS_CH_PKT_CLUSTER_ARG_SIGN                 0xffff
+
 
 // Cluster control packet
 typedef struct avrs_ch_pkt_cluster{
@@ -94,17 +101,20 @@ typedef struct avrs_ch_pkt_cluster{
 #define AVRS_CH_PKT_SESSION_TYPE_CLOSE               0x03
 
 #define AVRS_CH_PKT_SESSION_TYPE_CONTENT_ADD         0x10
-#define AVRS_CH_PKT_SESSION_TYPE_CONTENT_DEL         0x11
+#define AVRS_CH_PKT_SESSION_TYPE_CONTENT_REMOVE         0x11
 #define AVRS_CH_PKT_SESSION_TYPE_CONTENT_UPDATE      0x12
 
 #define AVRS_CH_PKT_SESSION_TYPE_CLUSTER_ADD         0x20
 #define AVRS_CH_PKT_SESSION_TYPE_CLUSTER_DEL         0x21
 #define AVRS_CH_PKT_SESSION_TYPE_CLUSTER_UPDATE      0x22
 
-#define AVRS_CH_PKT_SESSION_ARG_GUUID                0x0001
 // Session packet signature, have to be in the end of arg list
 // and signs everythign before the packet
-#define AVRS_CH_PKT_SESSION_ARG_SIGN                 0xffff
+#define AVRS_CH_PKT_SESSION_ARG_SIGN                 0x0001
+#define AVRS_CH_PKT_SESSION_ARG_CLUSTER_UUID         0x0010
+#define AVRS_CH_PKT_SESSION_ARG_CLUSTER_ID           0x0011
+#define AVRS_CH_PKT_SESSION_ARG_CONTENT_UUID         0x0020
+#define AVRS_CH_PKT_SESSION_ARG_CONTENT_ID           0x0021
 
 // Session control packet
 typedef struct avrs_ch_pkt_session{

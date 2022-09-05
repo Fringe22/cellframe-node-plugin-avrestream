@@ -26,6 +26,7 @@
 #include <dap_hash.h>
 #include <dap_list.h>
 #include <stdint.h>
+#include <sys/_pthread/_pthread_rwlock_t.h>
 #include "uthash.h"
 
 #include "dap_guiid.h"
@@ -75,6 +76,9 @@ typedef struct avrs_cluster
 {
     dap_guuid_t guuid;
     UT_hash_handle hh;
+
+    pthread_rwlock_t rwlock;
+
     avrs_cluster_options_t options;
 
     avrs_cluster_member_t * members;

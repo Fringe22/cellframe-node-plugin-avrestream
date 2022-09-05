@@ -28,36 +28,39 @@
 #include "dap_common.h"
 #include "dap_sign.h"
 #include "uthash.h"
+#include <pthread.h>
 #include <stdint.h>
+#include <sys/_pthread/_pthread_rwlock_t.h>
 
 #define LOG_TAG "avrs_session"
 
 static avrs_session_t * s_sessions = NULL;
-
+static pthread_rwlock_t s_sessions_rwlock = PTHREAD_RWLOCK_INITIALIZER;
 /**
  * @brief avrs_session_new
  * @param a_cluster
  * @param a_id
  * @return
  */
-avrs_session_t * avrs_session_new( dap_sign_t * a_sign_id)
+avrs_session_t * avrs_session_open( dap_hash_fast_t * a_session_id)
 {
-    dap_hash_fast_t l_id={};
-    avrs_session_t * l_session = NULL;
-    dap_sign_get_pkey_hash(a_sign_id, &l_id);
-    HASH_FIND(hh,s_sessions, &l_id, sizeof(l_id), l_session);
+    avrs_session_t * l_session = avrs_session_find(a_session_id);
     if(l_session){ // Already present
-        return NULL;
+        return l_session;
     }
 
     l_session = DAP_NEW_Z_SIZE(avrs_session_t,sizeof(avrs_session_t));
 
-
+    memcpy(&l_session->id, a_session_id, sizeof(l_session->id) );
     l_session->cluster_id_size_max = 0x0f;
     l_session->cluster = DAP_NEW_Z_SIZE(avrs_cluster_t*,sizeof(avrs_cluster_t*)* l_session->cluster_id_size_max);
 
     l_session->content_id_size_max = 0xff;
     l_session->content = DAP_NEW_Z_SIZE(avrs_content_t*,sizeof(avrs_content_t*)* l_session->content_id_size_max);
+
+    pthread_rwlock_wrlock( &s_sessions_rwlock);
+    HASH_ADD(hh, s_sessions, id, sizeof(l_session->id), l_session);
+    pthread_rwlock_unlock( &s_sessions_rwlock);
 
     return l_session;
 }
@@ -67,12 +70,12 @@ avrs_session_t * avrs_session_new( dap_sign_t * a_sign_id)
  * @param a_sign_id
  * @return
  */
-avrs_session_t * avrs_session_find( dap_sign_t * a_sign_id)
+avrs_session_t * avrs_session_find(dap_hash_fast_t * a_session_id)
 {
-    dap_hash_fast_t l_id={};
     avrs_session_t * l_session = NULL;
-    dap_sign_get_pkey_hash(a_sign_id, &l_id);
-    HASH_FIND(hh,s_sessions, &l_id, sizeof(l_id), l_session);
+    pthread_rwlock_rdlock( &s_sessions_rwlock);
+    HASH_FIND(hh,s_sessions, a_session_id, sizeof(*a_session_id), l_session);
+    pthread_rwlock_unlock( &s_sessions_rwlock);
     return l_session;
 }
 
@@ -82,8 +85,13 @@ avrs_session_t * avrs_session_find( dap_sign_t * a_sign_id)
  */
 void avrs_session_delete(avrs_session_t * a_session)
 {
+    pthread_rwlock_wrlock( &s_sessions_rwlock);
+    HASH_DELETE(hh, s_sessions, a_session);
+    pthread_rwlock_unlock( &s_sessions_rwlock);
+
     DAP_DELETE(a_session->cluster );
     DAP_DELETE(a_session->content );
+    DAP_DELETE(a_session);
 }
 
 /**

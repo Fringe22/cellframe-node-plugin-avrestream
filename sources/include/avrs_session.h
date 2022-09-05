@@ -53,8 +53,8 @@ typedef struct avrs_session{
     UT_hash_handle hh;
 } avrs_session_t;
 
-avrs_session_t * avrs_session_new( dap_sign_t * a_sign_id);
-avrs_session_t * avrs_session_find( dap_sign_t * a_sign_id);
+avrs_session_t * avrs_session_open(dap_hash_fast_t * a_session_id);
+avrs_session_t * avrs_session_find( dap_hash_fast_t * a_session_id);
 void avrs_session_delete(avrs_session_t * a_session);
 
 /**

@@ -24,6 +24,8 @@
 #include "avrs_ch.h"
 #include "avrs_ch_pkt.h"
 
+typedef int (*avrs_ch_pkt_cluster_callback_t)(avrs_ch_t *a_avrs_ch, avrs_cluster_t * a_cluster,
+                                              avrs_ch_pkt_cluster_t * a_pkt, size_t a_pkt_args_size );
+
 void avrs_ch_pkt_in_cluster(avrs_ch_t * a_avrs_ch, avrs_ch_pkt_cluster_t *a_pkt, size_t a_pkt_args_size);
-
-
+void avrs_ch_pkt_in_cluster_add_callback(avrs_ch_pkt_cluster_callback_t a_callback);
