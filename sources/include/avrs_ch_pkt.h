@@ -127,7 +127,7 @@ typedef struct avrs_ch_pkt_session{
 
 // Content packet
 typedef struct avrs_ch_pkt_content{
-    uint8_t type;  // Content type
+    uint8_t flow_id;  // Content type
     byte_t padding[3];
     uint32_t content_id; // Content id in session
     byte_t data[]; // Data
@@ -149,4 +149,4 @@ typedef struct avrs_ch_pkt_retcode{
 
 int avrs_ch_pkt_send_retcode(dap_stream_ch_t * a_ch, int a_code, const char * a_text);
 int avrs_ch_pkt_send_cluster(dap_stream_ch_t * a_ch, uint8_t a_type, const void * a_args, size_t a_args_size );
-int avrs_ch_pkt_send_content(dap_stream_ch_t * a_ch, uint8_t a_type, uint32_t content_id, const void *a_data, size_t a_data_size);
+int avrs_ch_pkt_send_content(dap_stream_ch_t * a_ch, uint8_t a_flow_id, uint32_t a_content_id, const void *a_data, size_t a_data_size);

@@ -84,11 +84,13 @@ typedef struct avrs_content
     uint32_t flags;
 
     char *flows; // Flows - audio, video, command, meta, text and etc
-    size_t flows_number; // Flows number
+    size_t flows_count; // Flows number
 
     char ** flow_codecs; // Source codecs name. NULL means need autodetect
 
     UT_hash_handle hh;
+
+    byte_t pvt[];
 } avrs_content_t;
 
 
@@ -115,5 +117,15 @@ static inline const char* avr_content_state_str(avrs_content_state_t a_state)
     }
 }
 
+int avrs_content_init();
+void avrs_content_deinit();
+
 avrs_content_t * avrs_content_new();
+void avrs_content_set_flows(avrs_content_t * a_content, const char * a_flows);
 void avrs_content_delete(avrs_content_t * a_content);
+int avrs_content_data_push(avrs_content_t * a_content, uint8_t a_flow_id, const void * a_data, size_t a_data_size);
+
+int avrs_content_pipeline_connect(avrs_content_t * a_content, const char * a_gst_out, const char * a_gst_in);
+
+int avrs_content_flow_in_set_caps(avrs_content_t * a_content, uint8_t a_flow_id, const char * a_flow_caps );
+char* avrs_content_flow_out_get_caps(avrs_content_t * a_content, uint8_t a_flow_id );

@@ -38,8 +38,8 @@
 typedef int (*tsd_parse_callback_t)(avrs_ch_t *a_avrs_ch,dap_tsd_t* l_tsd, size_t l_tsd_offset,avrs_ch_pkt_cluster_t * a_pkt, size_t a_pkt_args_size, dap_guuid_t a_guuid, bool a_is_guuid, void * a_arg);
 
 // Cluster callbacks
-avrs_ch_pkt_cluster_callback_t * s_pkt_in_cluster_callbacks = NULL;
-size_t s_pkt_in_cluster_callbacks_size = 0;
+static avrs_ch_pkt_cluster_callback_t * s_pkt_in_cluster_callbacks = NULL;
+static size_t s_pkt_in_cluster_callbacks_size = 0;
 
 
 
@@ -312,9 +312,9 @@ static int s_tsd_parse_callback_type_content_add(avrs_ch_t *a_avrs_ch,dap_tsd_t*
         case AVRS_CH_PKT_CLUSTER_ARG_CONTENT_FLOWS:{
             const char * l_tsd_string = dap_tsd_get_string_const(l_tsd);
             if (dap_strcmp(l_tsd_string, DAP_TSD_CORRUPTED_STRING) != 0 ){
-                l_content->flows_number = strlen(l_content->flows);
+                l_content->flows_count = strlen(l_content->flows);
                 l_content->flows = dap_strdup(l_tsd_string);
-                l_content->flow_codecs = DAP_NEW_Z_SIZE(char *, sizeof(char*) * l_content->flows_number);
+                l_content->flow_codecs = DAP_NEW_Z_SIZE(char *, sizeof(char*) * l_content->flows_count);
             }else{
                 log_it(L_WARNING, "Corrupted flows string");
                 avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_ERROR_CONTENT_INFO_CORRUPTED , "CLUSTER_PKT_CONTENT_FLOWS_STRING_CORRUPTED");
@@ -328,8 +328,8 @@ static int s_tsd_parse_callback_type_content_add(avrs_ch_t *a_avrs_ch,dap_tsd_t*
                 avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_ERROR_CONTENT_INFO_CORRUPTED , "CLUSTER_PKT_CONTENT_FLOW_TSD_TOO_SMALL");
                 return -103;
             }
-            if(l_tsd_flow->id < l_content->flows_number){
-                log_it(L_WARNING, "Flow number %u is too big (should be not bigger than %zd)", l_tsd_flow->id, l_content->flows_number);
+            if(l_tsd_flow->id < l_content->flows_count){
+                log_it(L_WARNING, "Flow number %u is too big (should be not bigger than %zd)", l_tsd_flow->id, l_content->flows_count);
                 avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_ERROR_CONTENT_INFO_CORRUPTED , "CLUSTER_PKT_CONTENT_FLOW_ID_TOO_BIG");
                 return -104;
             }

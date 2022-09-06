@@ -85,7 +85,7 @@ static inline avrs_session_content_t * avrs_session_get_content(avrs_session_t *
 /**
  * @brief avrs_session_get_cluster
  * @param a_session
- * @param a_cluster_id
+ * @param a_cluster_ids
  * @return
  */
 static inline avrs_cluster_t * avrs_session_get_cluster(avrs_session_t *a_session, uint32_t a_cluster_id)
@@ -96,7 +96,7 @@ static inline avrs_cluster_t * avrs_session_get_cluster(avrs_session_t *a_sessio
         return NULL;
 }
 
-int avrs_session_content_in_data(avrs_session_t *a_session, avrs_session_content_t * a_session_content,  const void * a_data, size_t a_data_size);
+int avrs_session_content_in_data(avrs_session_t *a_session, avrs_session_content_t * a_session_content, uint8_t a_flow_id,  const void * a_data, size_t a_data_size);
 int avrs_session_content_out_prepare(avrs_session_t *a_session,  avrs_session_content_t * a_session_content);
 size_t avrs_session_content_out_data_size(avrs_session_t *a_session,  avrs_session_content_t * a_session_content);
 uint8_t avrs_session_content_out_pkt_type(avrs_session_t *a_session,  avrs_session_content_t * a_session_content);

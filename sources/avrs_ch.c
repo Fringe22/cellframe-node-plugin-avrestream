@@ -49,8 +49,8 @@ typedef struct avrs_ch_pvt{
 } avrs_ch_pvt_t;
 
 // Content callbacks
-avrs_ch_pkt_content_callback_t * s_pkt_in_content_callbacks = NULL;
-size_t s_pkt_in_content_callbacks_size = 0;
+static avrs_ch_pkt_content_callback_t * s_pkt_in_content_callbacks = NULL;
+static size_t s_pkt_in_content_callbacks_size = 0;
 
 
 #define PVT(a) ((avrs_ch_pvt_t*)(a->_pvt))
@@ -276,7 +276,7 @@ static inline void s_pkt_in_content(avrs_ch_t * a_avrs_ch, avrs_ch_pkt_content_t
         return;
     }
 
-    if ( avrs_session_content_in_data(a_avrs_ch->session, l_content_session, a_pkt->data, a_pkt_data_size) != 0 ){
+    if ( avrs_session_content_in_data(a_avrs_ch->session, l_content_session, a_pkt->flow_id, a_pkt->data, a_pkt_data_size) != 0 ){
         avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_ERROR_CONTENT_CORRUPTED, "CONTENT_PACKET_CANT_BE_PROCESSED");
     }
 
@@ -319,7 +319,7 @@ static void s_ch_callback_pkt_out(dap_stream_ch_t * a_ch, void * a_arg)
         size_t l_pkt_data_size = avrs_session_content_out_data_size(l_session, l_session_content);
         avrs_ch_pkt_content_t *l_pkt = DAP_NEW_STACK_SIZE(avrs_ch_pkt_content_t, sizeof(avrs_ch_pkt_content_t)+ l_pkt_data_size);
         l_pkt->content_id = i;
-        l_pkt->type = avrs_session_content_out_pkt_type(l_session, l_session_content);
+        l_pkt->flow_id = avrs_session_content_out_pkt_type(l_session, l_session_content);
         l_pkt_data_size = avrs_session_content_out_data_copy(l_session, l_session_content, l_pkt->data);
 
         avrs_session_content_out_pkt_next(l_session, l_session_content);

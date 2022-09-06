@@ -35,8 +35,8 @@
 #define LOG_TAG "avrs_ch_session"
 
 // Session callbacks
-avrs_ch_pkt_session_callback_t * s_pkt_in_session_callbacks = NULL;
-size_t s_pkt_in_session_callbacks_size = 0;
+static avrs_ch_pkt_session_callback_t * s_pkt_in_session_callbacks = NULL;
+static size_t s_pkt_in_session_callbacks_size = 0;
 
 typedef int (*tsd_parse_callback_t)(avrs_ch_t *a_avrs_ch,dap_tsd_t* l_tsd, size_t l_tsd_offset,avrs_ch_pkt_session_t * a_pkt, size_t a_pkt_args_size, void * a_arg);
 struct content_req

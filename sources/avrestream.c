@@ -24,6 +24,7 @@
 #include <dap_common.h>
 #include <dap_config.h>
 
+#include "avrs_content.h"
 #include "avrs_ch.h"
 #include "avrs_cli.h"
 #include "avrs_srv.h"
@@ -32,6 +33,7 @@
 
 int plugin_init(dap_config_t * a_plugin_config, char ** a_error_str)
 {
+    avrs_content_init();
     avrs_ch_init();
     avrs_srv_init();
     avrs_cli_init();
@@ -44,5 +46,6 @@ void plugin_deinit()
     avrs_cli_deinit();
     avrs_srv_deinit();
     avrs_ch_deinit();
+    avrs_content_deinit();
     log_it(L_NOTICE, "AVReStream Plugin unloaded");
 }

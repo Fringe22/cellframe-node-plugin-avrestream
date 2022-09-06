@@ -38,15 +38,23 @@ if (DARWIN)
 else()
     set_property(TARGET ${PROJECT_NAME} APPEND_STRING PROPERTY LINK_FLAGS "-D_GNU_SOURCE")
 endif()
+
+find_package(PkgConfig REQUIRED)
+pkg_search_module(GLIB REQUIRED glib-2.0)
+pkg_search_module(GST REQUIRED gstreamer-1.0>=1.6 )
+pkg_search_module(GST_PLUGINS_BASE REQUIRED gstreamer-plugins-base-1.0>=1.6 )
+pkg_search_module(GST_APP REQUIRED gstreamer-app-1.0>=1.6 )
+
 set(CELLFRAME_PLUGIN_LIB_LIBRARIES cellframe-sdk )
 
-target_link_libraries(${CELLFRAME_PLUGIN_LIB_TARGET} ${CELLFRAME_PLUGIN_LIB_LIBRARIES} pthread)
+target_link_libraries(${CELLFRAME_PLUGIN_LIB_TARGET} ${CELLFRAME_PLUGIN_LIB_LIBRARIES} ${GLIB_LIBRARIES} ${GST_LIBRARIES} ${GST_PLUGINS_BASE_LIBRARIES} ${GST_APP_LIBRARIES} pthread)
 #target_link_libraries(${CELLFRAME_PLUGIN_LIB_TARGET} )
 include_directories(cellframe-sdk/dap-sdk/core/include)
 
 include_directories(${CELLFRAME_PLUGIN_LIB_DIR}/include)
 target_include_directories(${PROJECT_NAME} INTERFACE .)
-
+target_include_directories(${PROJECT_NAME} PRIVATE ${GST_INCLUDE_DIRS} ${GST_PLUGINS_BASE_INCLUDE_DIRS} ${GST_APP_INCLUDE_DIRS})
+message("[*] GSTREAMER_INCLUDE: ${GST_INCLUDE_DIRS} ${GST_PLUGINS_BASE_INCLUDE_DIRS} ${GST_APP_INCLUDE_DIRS}")
 message("[*] Linux package setup")
 
 SET( CPACK_GENERATOR "DEB")

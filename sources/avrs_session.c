@@ -94,10 +94,25 @@ void avrs_session_delete(avrs_session_t * a_session)
     DAP_DELETE(a_session);
 }
 
-
-int avrs_session_content_in_data(avrs_session_t *a_session, avrs_session_content_t * a_session_content,const void * a_data, size_t a_data_size)
+/**
+ * @brief avrs_session_content_in_data
+ * @param a_session
+ * @param a_session_content
+ * @param a_flow_id
+ * @param a_data
+ * @param a_data_size
+ * @return
+ */
+int avrs_session_content_in_data(avrs_session_t *a_session, avrs_session_content_t * a_session_content, uint8_t a_flow_id, const void * a_data, size_t a_data_size)
 {
-    return 0;
+    assert(a_session);
+    if(a_flow_id>= a_session_content->content->flows_count){
+        avrs_ch_pkt_send_retcode(a_session->avrs_ch->ch,
+                                 AVRS_ERROR_CONTENT_FLOW_WRONG_ID , "CONTENT_FLOW_ID_TOO_BIG");
+        return -10;
+    }
+
+    return avrs_content_data_push(a_session_content->content, a_flow_id, a_data, a_data_size);
 }
 
 

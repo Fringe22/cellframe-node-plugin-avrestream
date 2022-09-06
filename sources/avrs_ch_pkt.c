@@ -22,6 +22,7 @@
 */
 
 #include <dap_tsd.h>
+#include <stdint.h>
 #include "avrs_ch_pkt.h"
 #include "dap_common.h"
 #include "dap_stream_ch_pkt.h"
@@ -55,7 +56,7 @@ int avrs_ch_pkt_send_retcode(dap_stream_ch_t * a_ch, int a_code, const char * a_
  * @param a_args_size
  * @return
  */
-int avrs_ch_pkt_send_cluster(dap_stream_ch_t * a_ch,uint8_t a_type, const void * a_args, size_t a_args_size )
+int avrs_ch_pkt_send_cluster(dap_stream_ch_t * a_ch, uint8_t a_type, const void * a_args, size_t a_args_size )
 {
     size_t l_pkt_cluster_size = sizeof(avrs_ch_pkt_cluster_t) + a_args_size;
     avrs_ch_pkt_cluster_t * l_pkt_cluster = DAP_NEW_STACK_SIZE(avrs_ch_pkt_cluster_t, l_pkt_cluster_size);
@@ -72,18 +73,18 @@ int avrs_ch_pkt_send_cluster(dap_stream_ch_t * a_ch,uint8_t a_type, const void *
 /**
  * @brief avrs_ch_pkt_send_content
  * @param a_ch
- * @param a_type
- * @param content_id
+ * @param a_flow_id
+ * @param a_content_id
  * @param a_data
  * @param a_data_size
  * @return
  */
-int avrs_ch_pkt_send_content(dap_stream_ch_t * a_ch, uint8_t a_type, uint32_t content_id, const void *a_data, size_t a_data_size)
+int avrs_ch_pkt_send_content(dap_stream_ch_t * a_ch, uint8_t a_flow_id, uint32_t a_content_id, const void *a_data, size_t a_data_size)
 {
     size_t l_pkt_content_size = sizeof(avrs_ch_pkt_content_t) + a_data_size;
     avrs_ch_pkt_content_t * l_pkt_content = DAP_NEW_STACK_SIZE(avrs_ch_pkt_content_t, l_pkt_content_size);
     memset(l_pkt_content,0, sizeof(avrs_ch_pkt_content_t));
-    l_pkt_content->type = a_type;
+    l_pkt_content->flow_id = a_flow_id;
     memcpy(l_pkt_content->data, a_data, a_data_size);
     if ( dap_stream_ch_pkt_write_unsafe(a_ch,'c',l_pkt_content,l_pkt_content_size) == l_pkt_content_size )
         return 0;
