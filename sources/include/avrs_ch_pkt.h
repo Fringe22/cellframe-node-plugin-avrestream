@@ -25,6 +25,7 @@
 #include <stdint.h>
 #include <dap_stream_ch.h>
 #include "avrs.h"
+#include "dap_events_socket.h"
 
 #define AVRS_CH_PKT_CLUSTER_TYPE_CREATE                   0x01
 #define AVRS_CH_PKT_CLUSTER_TYPE_DESTROY                  0x02
@@ -147,6 +148,10 @@ typedef struct avrs_ch_pkt_retcode{
 } avrs_ch_pkt_retcode_t;
 
 
-int avrs_ch_pkt_send_retcode(dap_stream_ch_t * a_ch, int a_code, const char * a_text);
-int avrs_ch_pkt_send_cluster(dap_stream_ch_t * a_ch, uint8_t a_type, const void * a_args, size_t a_args_size );
-int avrs_ch_pkt_send_content(dap_stream_ch_t * a_ch, uint8_t a_flow_id, uint32_t a_content_id, const void *a_data, size_t a_data_size);
+int avrs_ch_pkt_send_retcode_unsafe(dap_stream_ch_t * a_ch, int a_code, const char * a_text);
+int avrs_ch_pkt_send_cluster_unsafe(dap_stream_ch_t * a_ch, uint8_t a_type, const void * a_args, size_t a_args_size );
+int avrs_ch_pkt_send_content_unsafe(dap_stream_ch_t * a_ch, uint8_t a_flow_id, uint32_t a_content_id, const void *a_data, size_t a_data_size);
+
+int avrs_ch_pkt_send_retcode_inter(dap_events_socket_t * a_es_input, dap_stream_ch_uuid_t a_ch_uuid, int a_code, const char * a_text);
+int avrs_ch_pkt_send_cluster_inter(dap_events_socket_t * a_es_input, dap_stream_ch_uuid_t a_ch_uuid, uint8_t a_type, const void * a_args, size_t a_args_size );
+int avrs_ch_pkt_send_content_inter(dap_events_socket_t * a_es_input, dap_stream_ch_uuid_t a_ch_uuid, uint8_t a_flow_id, uint32_t a_content_id, const void *a_data, size_t a_data_size);

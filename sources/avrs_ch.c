@@ -70,7 +70,7 @@ static inline void s_pkt_in_retcode(avrs_ch_t * a_avrs_ch, int32_t a_code, const
  */
 int avrs_ch_init()
 {
-    dap_stream_ch_proc_add('A',s_ch_callback_new,s_ch_callback_delete,s_ch_callback_pkt_in,s_ch_callback_pkt_out);
+    dap_stream_ch_proc_add('A',s_ch_callback_new,s_ch_callback_delete,s_ch_callback_pkt_in,NULL);
     return 0;
 }
 
@@ -228,7 +228,7 @@ bool avrs_ch_tsd_sign_pkt_verify(avrs_ch_t * a_avrs_ch, dap_tsd_t * a_tsd_sign, 
     dap_sign_t * l_pkt_sign = (dap_sign_t*) a_tsd_sign->data;
     if(a_tsd_sign->size +sizeof(*a_tsd_sign)> a_pkt_args_size - a_tsd_offset ){
         log_it(L_WARNING, "Corrupted TSD section SIGN in packet!");
-        avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_ERROR_SIGN_INCORRECT, "PKT_ARG_SIGN_CORRUPTED");
+        avrs_ch_pkt_send_retcode_unsafe(a_avrs_ch->ch, AVRS_ERROR_SIGN_INCORRECT, "PKT_ARG_SIGN_CORRUPTED");
         return false;
     }
     size_t l_pkt_sign_size_max = a_pkt_args_size - a_tsd_offset - sizeof(*a_tsd_sign);
@@ -238,19 +238,19 @@ bool avrs_ch_tsd_sign_pkt_verify(avrs_ch_t * a_avrs_ch, dap_tsd_t * a_tsd_sign, 
         switch(l_ret){
             case -3:
                 log_it(L_WARNING, "TSD section is smaller than signature's header, possible corrupted!");
-                avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_ERROR_SIGN_INCORRECT, "PKT_TSD_TOO_SMALL");
+                avrs_ch_pkt_send_retcode_unsafe(a_avrs_ch->ch, AVRS_ERROR_SIGN_INCORRECT, "PKT_TSD_TOO_SMALL");
                 break;
             case -2:
                 log_it(L_WARNING, "Sign has too big size fields inside, bigger than space left for sign!");
-                avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_ERROR_SIGN_INCORRECT, "PKT_ARG_SIGN_CORRUPTED");
+                avrs_ch_pkt_send_retcode_unsafe(a_avrs_ch->ch, AVRS_ERROR_SIGN_INCORRECT, "PKT_ARG_SIGN_CORRUPTED");
             break;
             case -1:
                 log_it(L_WARNING, "Packet doesn't pass signature verification, possible corrupted!");
-                avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_ERROR_SIGN_INCORRECT, "PKT_SIGN_DOESNT_PASS_VERIFICATION");
+                avrs_ch_pkt_send_retcode_unsafe(a_avrs_ch->ch, AVRS_ERROR_SIGN_INCORRECT, "PKT_SIGN_DOESNT_PASS_VERIFICATION");
             break;
             default:
                 log_it(L_WARNING, "Packet doesn't pass signature verification by unknown reaseon");
-                avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_ERROR_SIGN_INCORRECT, "PKT_SIGN_PROBLEM_UNKNOWN");
+                avrs_ch_pkt_send_retcode_unsafe(a_avrs_ch->ch, AVRS_ERROR_SIGN_INCORRECT, "PKT_SIGN_PROBLEM_UNKNOWN");
         }
         return false;
     }
@@ -268,16 +268,16 @@ static inline void s_pkt_in_content(avrs_ch_t * a_avrs_ch, avrs_ch_pkt_content_t
 {
     avrs_session_content_t * l_content_session = avrs_session_get_content(a_avrs_ch->session, a_pkt->content_id);
     if( !l_content_session){
-        avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_ERROR_CONTENT_UNAVAILBLE, "NO_CONTENT_ID");
+        avrs_ch_pkt_send_retcode_unsafe(a_avrs_ch->ch, AVRS_ERROR_CONTENT_UNAVAILBLE, "NO_CONTENT_ID");
         return;
     }
     if(! (l_content_session->flags & AVRS_SESSION_CONTENT_FLAG_STREAMING_IN) ){
-        avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_ERROR_CONTENT_UNAVAILBLE, "CONTENT_HAS_NO_FLAG_STREAMING_IN");
+        avrs_ch_pkt_send_retcode_unsafe(a_avrs_ch->ch, AVRS_ERROR_CONTENT_UNAVAILBLE, "CONTENT_HAS_NO_FLAG_STREAMING_IN");
         return;
     }
 
     if ( avrs_session_content_in_data(a_avrs_ch->session, l_content_session, a_pkt->flow_id, a_pkt->data, a_pkt_data_size) != 0 ){
-        avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_ERROR_CONTENT_CORRUPTED, "CONTENT_PACKET_CANT_BE_PROCESSED");
+        avrs_ch_pkt_send_retcode_unsafe(a_avrs_ch->ch, AVRS_ERROR_CONTENT_CORRUPTED, "CONTENT_PACKET_CANT_BE_PROCESSED");
     }
 
     for(size_t i = 0; i < s_pkt_in_content_callbacks_size; i++)

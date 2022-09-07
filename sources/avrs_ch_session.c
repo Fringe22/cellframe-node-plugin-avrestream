@@ -80,7 +80,7 @@ void avrs_ch_pkt_in_session(avrs_ch_t * a_avrs_ch,avrs_ch_pkt_session_t * a_pkt,
     if(a_pkt->type == AVRS_CH_PKT_SESSION_TYPE_OPEN){
         if (a_avrs_ch->session){  // Already opened
             log_it(L_WARNING, "Session is already opened, close it first");
-            avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_ERROR_SESSION_ALREADY_OPENED , "SESSION_ERROR_ALREADY_OPENED");
+            avrs_ch_pkt_send_retcode_unsafe(a_avrs_ch->ch, AVRS_ERROR_SESSION_ALREADY_OPENED , "SESSION_ERROR_ALREADY_OPENED");
             return;
         }
 
@@ -90,7 +90,7 @@ void avrs_ch_pkt_in_session(avrs_ch_t * a_avrs_ch,avrs_ch_pkt_session_t * a_pkt,
             return;
         }
         // Create the new one or find existent session
-        a_avrs_ch->session = avrs_session_open( &l_session_id);
+        a_avrs_ch->session = avrs_session_open(a_avrs_ch, &l_session_id);
         return;
     }
     avrs_session_t *l_session = a_avrs_ch->session;
@@ -98,7 +98,7 @@ void avrs_ch_pkt_in_session(avrs_ch_t * a_avrs_ch,avrs_ch_pkt_session_t * a_pkt,
     // Everything else requires already opened session
     if(!a_avrs_ch->session){
         log_it(L_WARNING, "Session is not opened, open it first");
-        avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_ERROR_SESSION_NOT_OPENED , "SESSION_NOT_OPENED");
+        avrs_ch_pkt_send_retcode_unsafe(a_avrs_ch->ch, AVRS_ERROR_SESSION_NOT_OPENED , "SESSION_NOT_OPENED");
         return;
     }
 
@@ -112,7 +112,7 @@ void avrs_ch_pkt_in_session(avrs_ch_t * a_avrs_ch,avrs_ch_pkt_session_t * a_pkt,
         case AVRS_CH_PKT_SESSION_TYPE_CONTENT_ADD:{
             if( l_session->content_size == l_session->content_size_max ){
                 log_it(L_WARNING, "We reached maximum size %u of contents for session",  l_session->content_size_max );
-                avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_ERROR_SESSION_CONTENT_ID_WRONG , "SESSION_CONTENT_MAXIMUM");
+                avrs_ch_pkt_send_retcode_unsafe(a_avrs_ch->ch, AVRS_ERROR_SESSION_CONTENT_ID_WRONG , "SESSION_CONTENT_MAXIMUM");
                 break;
             }
 
@@ -136,7 +136,7 @@ void avrs_ch_pkt_in_session(avrs_ch_t * a_avrs_ch,avrs_ch_pkt_session_t * a_pkt,
             char l_content_id_str[32];
             l_content_id_str[0] = '\0';
             snprintf(l_content_id_str,sizeof(l_content_id_str),"%zd",l_content_id);
-            avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_SUCCESS , l_content_id_str);
+            avrs_ch_pkt_send_retcode_unsafe(a_avrs_ch->ch, AVRS_SUCCESS , l_content_id_str);
 
         } break;
         case AVRS_CH_PKT_SESSION_TYPE_CONTENT_REMOVE:{
@@ -148,14 +148,14 @@ void avrs_ch_pkt_in_session(avrs_ch_t * a_avrs_ch,avrs_ch_pkt_session_t * a_pkt,
 
             if(l_content_id > l_session->content_size){
                 log_it(L_WARNING, "Content id too big");
-                avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_ERROR_SESSION_CONTENT_ID_WRONG , "SESSION_CONTENT_ID_TOO_BIG");
+                avrs_ch_pkt_send_retcode_unsafe(a_avrs_ch->ch, AVRS_ERROR_SESSION_CONTENT_ID_WRONG , "SESSION_CONTENT_ID_TOO_BIG");
                 break;
             }
 
             avrs_content_t * l_content = l_session->content[l_content_id].content;
             if(!l_content){
                 log_it(L_WARNING, "Content already removed");
-                avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_ERROR_SESSION_CONTENT_ID_WRONG , "SESSION_CONTENT_ID_ALREADY_REMOVED");
+                avrs_ch_pkt_send_retcode_unsafe(a_avrs_ch->ch, AVRS_ERROR_SESSION_CONTENT_ID_WRONG , "SESSION_CONTENT_ID_ALREADY_REMOVED");
                 break;
             }
 
@@ -203,20 +203,20 @@ static int s_parse_callback_content_add(avrs_ch_t *a_avrs_ch,dap_tsd_t* l_tsd, s
             l_content_req->cluster = avrs_cluster_find( dap_tsd_get_scalar(l_tsd, dap_guuid_t) );
             if( ! l_content_req->cluster){
                 log_it(L_WARNING, "Can't find cluster uuid");
-                avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_ERROR_CLUSTER_NOT_FOUND , "SESSION_CLUSTER_ID_NOT_FOUND");
+                avrs_ch_pkt_send_retcode_unsafe(a_avrs_ch->ch, AVRS_ERROR_CLUSTER_NOT_FOUND , "SESSION_CLUSTER_ID_NOT_FOUND");
                 return -2;
             }
         break;
         case AVRS_CH_PKT_SESSION_ARG_CONTENT_UUID:
             if(!l_content_req->cluster){
-                avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_ERROR_SESSION_CONTENT_ID_WRONG , "SESSION_CONTENT_ID_SHOULD_BE_PREPENDED_WITH_CLUSTER_ID");
+                avrs_ch_pkt_send_retcode_unsafe(a_avrs_ch->ch, AVRS_ERROR_SESSION_CONTENT_ID_WRONG , "SESSION_CONTENT_ID_SHOULD_BE_PREPENDED_WITH_CLUSTER_ID");
                 log_it(L_WARNING, "Cluster ID should prepend content UUID");
                 return -3;
             }
             l_content_req->content = avrs_cluster_content_find( l_content_req->cluster, (dap_guuid_t *) l_tsd->data );
             if( ! l_content_req->content){
                 log_it(L_WARNING, "Can't find content id");
-                avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_ERROR_CONTENT_NOT_FOUND , "SESSION_CONTENT_ID_NOT_FOUND");
+                avrs_ch_pkt_send_retcode_unsafe(a_avrs_ch->ch, AVRS_ERROR_CONTENT_NOT_FOUND , "SESSION_CONTENT_ID_NOT_FOUND");
                 return -4;
             }
 
@@ -269,7 +269,7 @@ static inline int s_parse_session_and_verify(avrs_ch_t *a_avrs_ch, avrs_ch_pkt_s
         l_tsd = (dap_tsd_t *) (a_pkt->args + l_tsd_offset);
         if ( !dap_tsd_size_check (l_tsd, l_tsd_offset, a_pkt_args_size) ){
             log_it(L_WARNING, "Too big TSD size, %u when left only %zd in packet", l_tsd->size, a_pkt_args_size - l_tsd_offset);
-            avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_ERROR_SESSION_WRONG_REQUEST , "SESSION_PKT_ERROR_TSD_SIZE_TOO_BIG");
+            avrs_ch_pkt_send_retcode_unsafe(a_avrs_ch->ch, AVRS_ERROR_SESSION_WRONG_REQUEST , "SESSION_PKT_ERROR_TSD_SIZE_TOO_BIG");
             return -100;
         }
         switch(l_tsd->type){
@@ -282,7 +282,7 @@ static inline int s_parse_session_and_verify(avrs_ch_t *a_avrs_ch, avrs_ch_pkt_s
                     l_sign_correct = true;
                 }else{
                     l_ret = -1;
-                    avrs_ch_pkt_send_retcode(a_avrs_ch->ch, AVRS_ERROR_SIGN_INCORRECT , "SESSION_PKT_ERROR_SIGN_INCORRECT");
+                    avrs_ch_pkt_send_retcode_unsafe(a_avrs_ch->ch, AVRS_ERROR_SIGN_INCORRECT , "SESSION_PKT_ERROR_SIGN_INCORRECT");
                     goto lb_ret;
                 }
             }break;

@@ -27,10 +27,11 @@
 #include "avrs_session.h"
 #include "dap_common.h"
 #include "dap_sign.h"
+#include "dap_stream_worker.h"
 #include "uthash.h"
+
 #include <pthread.h>
 #include <stdint.h>
-#include <sys/_pthread/_pthread_rwlock_t.h>
 
 #define LOG_TAG "avrs_session"
 
@@ -42,14 +43,24 @@ static pthread_rwlock_t s_sessions_rwlock = PTHREAD_RWLOCK_INITIALIZER;
  * @param a_id
  * @return
  */
-avrs_session_t * avrs_session_open( dap_hash_fast_t * a_session_id)
+avrs_session_t * avrs_session_open(avrs_ch_t * a_avrs_ch, dap_hash_fast_t * a_session_id)
 {
+    assert(a_avrs_ch);
+    assert(a_session_id);
     avrs_session_t * l_session = avrs_session_find(a_session_id);
     if(l_session){ // Already present
+
+        // Update its CH links
+        l_session->avrs_ch = a_avrs_ch;
+        l_session->ch_uuid = a_avrs_ch->ch->uuid;
+        l_session->ch_worker_id = a_avrs_ch->ch->stream_worker->worker->id;
         return l_session;
     }
 
     l_session = DAP_NEW_Z_SIZE(avrs_session_t,sizeof(avrs_session_t));
+    l_session->avrs_ch = a_avrs_ch;
+    l_session->ch_uuid = a_avrs_ch->ch->uuid;
+    l_session->ch_worker_id = a_avrs_ch->ch->stream_worker->worker->id;
 
     memcpy(&l_session->id, a_session_id, sizeof(l_session->id) );
     l_session->cluster_id_size_max = 0x0f;
@@ -107,12 +118,22 @@ int avrs_session_content_in_data(avrs_session_t *a_session, avrs_session_content
 {
     assert(a_session);
     if(a_flow_id>= a_session_content->content->flows_count){
-        avrs_ch_pkt_send_retcode(a_session->avrs_ch->ch,
+        avrs_ch_pkt_send_retcode_unsafe(a_session->avrs_ch->ch,
                                  AVRS_ERROR_CONTENT_FLOW_WRONG_ID , "CONTENT_FLOW_ID_TOO_BIG");
         return -10;
     }
+    int l_ret = avrs_content_data_push_pipeline(a_session_content->content, a_flow_id, a_data, a_data_size);
+    if(l_ret != 0 ){
+        log_it(L_ERROR, "Can't push data in GST pipeline, code %d", l_ret);
+        return l_ret;
+    }
 
-    return avrs_content_data_push(a_session_content->content, a_flow_id, a_data, a_data_size);
+    l_ret = avrs_content_data_push_sessions_out_mt(a_session_content->content, a_flow_id, a_data, a_data_size);
+    if(l_ret != 0 ){
+        log_it(L_ERROR, "Can't push data in GST pipeline, code %d", l_ret);
+    }
+
+    return l_ret;
 }
 
 

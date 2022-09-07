@@ -21,16 +21,16 @@
  along with any AVReStream based project.  If not, see <http://www.gnu.org/licenses/>.
 */
 #pragma once
-#include <MacTypes.h>
 #include <dap_hash.h>
 #include <dap_cbuf.h>
-#include <sys/_pthread/_pthread_rwlock_t.h>
+#include <dap_events_socket.h>
 #include "avrs.h"
 #include "avrs_cluster.h"
-//#include "avrs_session.h"
+
 #include "uthash.h"
 
 typedef struct avrs_session avrs_session_t;
+typedef struct avrs_session_content avrs_session_content_t;
 
 typedef enum avrs_content_state
 {
@@ -40,6 +40,13 @@ typedef enum avrs_content_state
 } avrs_content_state_t;
 typedef uint8_t avrs_content_state_packed_t;
 
+typedef struct avrs_content_session
+{
+    dap_hash_fast_t session_id;
+    uint32_t content_id;
+    avrs_session_t * session;
+    UT_hash_handle hh;
+} avrs_content_session_t;
 
 typedef struct avrs_content
 {
@@ -88,6 +95,9 @@ typedef struct avrs_content
 
     char ** flow_codecs; // Source codecs name. NULL means need autodetect
 
+    avrs_content_session_t * sessions_out; // Session with content_id for downlinks thats accepting current content
+
+
     UT_hash_handle hh;
 
     byte_t pvt[];
@@ -123,7 +133,10 @@ void avrs_content_deinit();
 avrs_content_t * avrs_content_new();
 void avrs_content_set_flows(avrs_content_t * a_content, const char * a_flows);
 void avrs_content_delete(avrs_content_t * a_content);
-int avrs_content_data_push(avrs_content_t * a_content, uint8_t a_flow_id, const void * a_data, size_t a_data_size);
+int avrs_content_data_push_for_everyone_unsafe(avrs_content_t * a_content, uint8_t a_flow_id, const void * a_data, size_t a_data_size);
+int avrs_content_data_push_pipeline( avrs_content_t * a_content, uint8_t a_flow_id, const void * a_data, size_t a_data_size);
+
+int avrs_content_data_push_sessions_out_mt(avrs_content_t * a_content, uint8_t a_flow_id, const void * a_data, size_t a_data_size);
 
 int avrs_content_pipeline_connect(avrs_content_t * a_content, const char * a_gst_out, const char * a_gst_in);
 

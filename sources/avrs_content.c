@@ -26,25 +26,40 @@
 #include <glib.h>
 #include <gst/gst.h>
 #include <gst/app/app.h>
-//#include <gst/app/gstappsrc.h>
+#include <gst/app/gstappsink.h>
+#include <gst/app/gstappsrc.h>
+#include <gst/gstbin.h>
+#include <gst/gstbus.h>
+#include <gst/gstcaps.h>
+#include <gst/gstelement.h>
+#include <gst/gstobject.h>
+#include <gst/gstpipeline.h>
 #include <uthash.h>
 
+#include <dap_common.h>
 #include <dap_list.h>
 #include <dap_strfuncs.h>
+#include <dap_context.h>
+#include <dap_stream_worker.h>
+#include <dap_worker.h>
 
+#include <dap_events.h>
+
+#include "avrs_ch.h"
+#include "avrs_ch_pkt.h"
+#include "avrs_session.h"
 #include "avrs_content.h"
-#include "dap_common.h"
-#include "gst/app/gstappsink.h"
-#include "gst/app/gstappsrc.h"
-#include "gst/gstbin.h"
-#include "gst/gstbus.h"
-#include "gst/gstcaps.h"
-#include "gst/gstelement.h"
-#include "gst/gstobject.h"
-#include "gst/gstpipeline.h"
+#include "dap_events_socket.h"
+#include "dap_stream.h"
+#include "dap_stream_ch.h"
+#include "gst/gstbuffer.h"
+#include "gst/gstpad.h"
+#include "gst/gstsample.h"
 
 #define LOG_TAG "avrs_content"
+enum content_gst_app { CONTENT_GST_APP_SINK, CONTENT_GST_APP_SRC};
 struct content_gst{
+    enum content_gst_app type;
     avrs_content_t * content;
     GstPipeline *pipe;
     GstElement *pipe_element;
@@ -55,19 +70,55 @@ struct content_gst{
         GstAppSink **app_sink;
     };
 };
-enum content_gst_app { CONTENT_GST_APP_SINK, CONTENT_GST_APP_SRC};
 
+struct app_sink_args{
+    struct content_gst * content_gst;
+    size_t flow_id;
+    char flow_char;
+    GstAppSink * app_sink;
+};
 
 typedef struct avrs_content_pvt {
     struct content_gst in;
     struct content_gst out;
 } avrs_content_pvt_t;
 
+/**
+ * @brief The avrs_hh struct
+ */
+struct avrs_ch_hh{
+    dap_events_socket_t * es_input;
+    dap_stream_ch_uuid_t ch_uuid;
+    avrs_ch_t * avrs;
+    UT_hash_handle hh;
+};
+
 #define PVT(a)  ((avrs_content_pvt_t*)  (a)->pvt )
+#define DAP_CONTEXT_TYPE_AVRS_GST    1000
+
 
 static GMainLoop *s_gst_loop = NULL;
+static dap_context_t * s_context = NULL;
+static GMainContext *s_context_gst = NULL;
+static dap_events_socket_t * s_queue_app_sink = NULL;
+static struct avrs_ch_hh * s_avrs_ch_hh = NULL;
+
+
+static void s_gst_context_callback_started(dap_context_t * a_context,void * a_arg);
+static void s_gst_context_callback_stopped(dap_context_t * a_context,void * a_arg);
+
+static int s_connect_with_gstreamer(avrs_content_t * a_content, enum content_gst_app a_content_gst_type, struct content_gst * a_content_gst,  const char * a_gst_str );
+static void s_gstreamer_deinit(avrs_content_t * a_content, struct content_gst * a_content_gst);
 
 static gboolean s_pipeline_bus_call (GstBus *a_bus, GstMessage *a_msg, gpointer a_data);
+
+static void s_app_sink_callback_destroy(gpointer a_user_data);
+static void s_app_sink_callback_eos(GstAppSink *a_app_sink, gpointer a_user_data);
+static GstFlowReturn s_app_sink_callback_new_preroll(GstAppSink *a_app_sink, gpointer a_user_data);
+static GstFlowReturn s_app_sink_callback_new_sample(GstAppSink *a_app_sink, gpointer a_user_data);
+static void s_app_sink_callback_queue_ptr(dap_events_socket_t * a_es, void * a_arg);
+static void s_app_sink_callback_queue_ptr_iter(dap_worker_t * a_worker,void * a_arg);
+
 
 /**
  * @brief avrs_content_init
@@ -75,19 +126,47 @@ static gboolean s_pipeline_bus_call (GstBus *a_bus, GstMessage *a_msg, gpointer 
  */
 int avrs_content_init()
 {
+    s_context = dap_context_new(DAP_CONTEXT_TYPE_AVRS_GST);
+    dap_context_run(s_context,-1,DAP_CONTEXT_POLICY_DEFAULT,0,
+                    DAP_CONTEXT_FLAG_WAIT_FOR_STARTED | DAP_CONTEXT_FLAG_EXIT_IF_ERROR,
+                    s_gst_context_callback_started,s_gst_context_callback_stopped, NULL);
+
+    return 0;
+}
+
+/**
+ * @brief s_gst_context_callback_started
+ * @param a_context
+ * @param a_arg
+ */
+static void s_gst_context_callback_started(dap_context_t * a_context,void * a_arg)
+{
     int argc = 1;
     GError * l_gerr = NULL;
+    s_context_gst = g_main_context_new ();
+    g_main_context_push_thread_default(s_context_gst);
     // GStreamer init
     if( gst_init_check (NULL, NULL, & l_gerr) == FALSE ){
         if (l_gerr){
             log_it(L_CRITICAL, "GStreamer initialization error: \"%s\"", l_gerr->message);
             g_error_free (l_gerr);
         }
-        return -1;
+        return;
     }
 
-    s_gst_loop = g_main_loop_new (NULL, FALSE);
-    return 0;
+    s_gst_loop = g_main_loop_new (s_context_gst, FALSE);
+    g_main_loop_run(s_gst_loop);
+    a_context->signal_exit = true;
+}
+
+/**
+ * @brief s_gst_context_callback_stopped
+ * @param a_context
+ * @param a_arg
+ */
+static void s_gst_context_callback_stopped(dap_context_t * a_context,void * a_arg)
+{
+
 }
 
 /**
@@ -221,6 +300,9 @@ static int s_connect_with_gstreamer(avrs_content_t * a_content, enum content_gst
         l_errcode = -1;
         goto lb_err;
     }
+    // Set type
+    a_content_gst->type = a_content_gst_type;
+    //  Init pipe
     a_content_gst->pipe_element =  gst_parse_launch(a_gst_str, &l_error);
     if(!a_content_gst->pipe){
         assert(l_error);
@@ -230,6 +312,10 @@ static int s_connect_with_gstreamer(avrs_content_t * a_content, enum content_gst
     }
     a_content_gst->pipe = GST_PIPELINE (a_content_gst->pipe_element);
 
+    // Set auto clocking
+    gst_pipeline_auto_clock(a_content_gst->pipe);
+
+    // Get bus
     a_content_gst->bus = gst_pipeline_get_bus ( a_content_gst->pipe );
     if(!a_content_gst->bus){
         log_it(L_ERROR, "Can't get bus from pipeline");
@@ -237,6 +323,7 @@ static int s_connect_with_gstreamer(avrs_content_t * a_content, enum content_gst
         goto lb_err;
     }
 
+    // Configure bus signals
     gst_bus_add_signal_watch (a_content_gst->bus);
     g_signal_connect (a_content_gst->bus, "message", G_CALLBACK (s_pipeline_bus_call), a_content_gst);
 
@@ -276,13 +363,25 @@ static int s_connect_with_gstreamer(avrs_content_t * a_content, enum content_gst
         }
 
         switch(a_content_gst_type){
-            case CONTENT_GST_APP_SINK: // Try to cast element as app_sink
-                if( !(a_content_gst->app_sink[i] = GST_APP_SINK( l_app ) ) ){
+            case CONTENT_GST_APP_SINK:{ // Try to cast element as app_sink
+                GstAppSink * l_app_sink = a_content_gst->app_sink[i] = GST_APP_SINK( l_app );
+                if( !l_app_sink ){
                     log_it(L_ERROR, "%s is not \"app_sink\" element",l_flow_str);
                     l_errcode = -4;
                     goto lb_err;
                 }
-            break;
+                GstAppSinkCallbacks l_app_sink_callbacks = {
+                    .eos = s_app_sink_callback_eos,
+                    .new_preroll = s_app_sink_callback_new_preroll,
+                    .new_sample = s_app_sink_callback_new_sample
+                };
+                struct app_sink_args * l_app_sink_args = DAP_NEW_Z(struct app_sink_args);
+                l_app_sink_args->app_sink = l_app_sink;
+                l_app_sink_args->flow_id = i;
+                l_app_sink_args->flow_char = a_content->flows[i];
+                l_app_sink_args->content_gst = a_content_gst;
+                gst_app_sink_set_callbacks(l_app_sink, &l_app_sink_callbacks, l_app_sink_args, s_app_sink_callback_destroy);
+            }break;
             case CONTENT_GST_APP_SRC: // Try to cast element as app_src
                 if( !(a_content_gst->app_src[i] = GST_APP_SRC( l_app ) ) ){
                     log_it(L_ERROR, "%s is not \"app_src\" element",l_flow_str);
@@ -295,19 +394,31 @@ static int s_connect_with_gstreamer(avrs_content_t * a_content, enum content_gst
 
     return 0;
 lb_err:
-    // Clear memory
+    s_gstreamer_deinit(a_content, a_content_gst);
+    return l_errcode;
+}
 
-    if(a_content_gst->pipe){
-        gst_object_unref(a_content_gst->pipe);
-        a_content_gst->pipe = NULL;
-        a_content_gst->pipe_element = NULL;
-    }
+/**
+ * @brief s_gstreamer_deinit
+ * @param a_content
+ * @param a_content_gst
+ */
+static void s_gstreamer_deinit(avrs_content_t * a_content, struct content_gst * a_content_gst)
+{
+    // Clear memory
     if(a_content_gst->bus){
         gst_object_unref(a_content_gst->bus);
         a_content_gst->bus = NULL;
     }
 
-    switch(a_content_gst_type){
+    if(a_content_gst->pipe){
+        gst_element_set_state (a_content_gst->pipe_element, GST_STATE_NULL);
+        gst_object_unref(a_content_gst->pipe);
+        a_content_gst->pipe = NULL;
+        a_content_gst->pipe_element = NULL;
+    }
+
+    switch(a_content_gst->type){
         case CONTENT_GST_APP_SINK:
             if (a_content_gst->app_sink){
                 for(size_t i=0; i < a_content->flows_count; i++)
@@ -327,8 +438,66 @@ lb_err:
         default: assert(0);
     }
 
-    return l_errcode;
 }
+
+/**
+ * @brief s_app_sink_callback_destroy
+ * @param a_user_data
+ */
+static void s_app_sink_callback_destroy(gpointer a_user_data)
+{
+    DAP_DELETE(a_user_data);
+}
+/**
+ * @brief s_app_sink_callback_eos
+ * @param appsink
+ * @param user_data
+ */
+static void s_app_sink_callback_eos(GstAppSink *a_app_sink, gpointer a_user_data)
+{
+    struct app_sink_args * l_app_sink_args = (struct app_sink_args *) a_user_data;
+}
+
+/**
+ * @brief s_app_sink_callback_new_preroll
+ * @param appsink
+ * @param user_data
+ * @return
+ */
+static GstFlowReturn s_app_sink_callback_new_preroll(GstAppSink *a_app_sink, gpointer a_user_data)
+{
+    struct app_sink_args * l_app_sink_args = (struct app_sink_args *) a_user_data;
+    return GST_FLOW_OK;
+}
+
+/**
+ * @brief s_app_sink_callback_new_sample
+ * @param appsink
+ * @param user_data
+ * @return
+ */
+static GstFlowReturn s_app_sink_callback_new_sample(GstAppSink *a_app_sink, gpointer a_user_data)
+{
+    struct app_sink_args * l_app_sink_args = (struct app_sink_args *) a_user_data;
+    GstSample * l_sample = gst_app_sink_pull_sample(a_app_sink);
+    if( l_sample ){
+        GstBuffer * l_buffer = gst_sample_get_buffer(l_sample);
+        GstMapInfo l_mem_info ={};
+        if(gst_buffer_map(l_buffer, &l_mem_info,0 )){
+            avrs_content_data_push_sessions_out_mt (l_app_sink_args->content_gst->content, l_app_sink_args->flow_id,
+                                       l_mem_info.data,l_mem_info.size );
+            gst_buffer_unmap(l_buffer,&l_mem_info);
+        }
+        gst_buffer_unref(l_buffer);
+        gst_sample_unref(l_sample);
+        return GST_FLOW_OK;
+    }else if (gst_app_sink_is_eos(a_app_sink)){
+        log_it(L_NOTICE, "End-of-stream");
+        return GST_FLOW_EOS;
+    }else
+        return GST_FLOW_CUSTOM_ERROR;
+}
+
 
 /**
  * @brief Connect content input and output data flows with GStreamer pipelines
@@ -405,7 +574,86 @@ char* avrs_content_flow_out_get_caps(avrs_content_t * a_content, uint8_t a_flow_
     return l_ret;
 }
 
+/**
+ * @brief The push_session_out struct
+ */
+struct push_session_out
+{
+    avrs_content_t * content;
+    uint8_t flow_id;
+    void * data;
+    size_t data_size;
 
+    // Iterate the push session out
+    avrs_content_session_t * iter_content_session, *iter_tmp;
+};
+
+/**
+ * @brief s_push_session_out_delete
+ * @param a_args
+ */
+static void s_push_session_out_delete(struct push_session_out * a_args)
+{
+    assert(a_args);
+    if(a_args->data)
+        DAP_DELETE(a_args->data);
+    DAP_DELETE(a_args);
+}
+
+/**
+ * @brief avrs_content_data_push_session_out_inter
+ * @param a_content
+ * @param a_flow_id
+ * @param a_data
+ * @param a_data_size
+ * @return
+ */
+int avrs_content_data_push_sessions_out_mt( avrs_content_t * a_content, uint8_t a_flow_id, const void * a_data, size_t a_data_size)
+{
+    int l_ret = 0;
+    struct push_session_out * l_args = DAP_NEW_Z(struct push_session_out);
+    l_args->data_size = a_data_size;
+    l_args->data = DAP_DUP_SIZE(a_data,a_data_size);
+    l_args->content = a_content;
+    l_args->flow_id = a_flow_id;
+    int l_send_code = dap_events_socket_queue_ptr_send( s_queue_app_sink , l_args);
+    if( l_send_code  != 0 ){
+        log_it(L_ERROR,"Can't push data to app sink queue, code %d", l_send_code);
+        s_push_session_out_delete(l_args);
+        l_ret = l_send_code;
+    }
+    return l_ret;
+}
+
+static void s_app_sink_callback_queue_ptr_iter(dap_worker_t * a_worker,void * a_arg)
+{
+    struct push_session_out * l_args = (struct push_session_out * ) a_arg;
+
+    HASH_ITER(hh, l_args->content->sessions_out, l_args->iter_content_session, l_args->iter_tmp){
+        avrs_content_session_t * l_content_session = l_args->iter_content_session;
+        avrs_session_t * l_session = l_content_session->session;
+        assert(l_session);
+        dap_stream_ch_uuid_t l_avrs_ch_uuid = l_session->ch_uuid;
+        dap_events_socket_t * l_es_input = DAP_STREAM_WORKER(a_worker)->queue_ch_io_input[l_session->ch_worker_id] ;
+        avrs_ch_pkt_send_content_inter(l_es_input, l_avrs_ch_uuid, l_args->flow_id, l_content_session->content_id,
+                                       l_args->data, l_args->data_size);
+        // We break iterations by parts to not to overload the worker a lot
+        dap_worker_exec_callback_on(a_worker,s_app_sink_callback_queue_ptr_iter, l_args );
+        return;
+    }
+    // All iters passed through
+    s_push_session_out_delete(l_args);
+}
+
+/**
+ * @brief s_app_sink_callback_queue_ptr
+ * @param a_es
+ * @param a_arg
+ */
+static void s_app_sink_callback_queue_ptr(dap_events_socket_t * a_es, void * a_arg)
+{
+    s_app_sink_callback_queue_ptr_iter(a_es->worker, a_arg);
+}
 
 /**
  * @brief avrs_content_data_push
@@ -415,19 +663,55 @@ char* avrs_content_flow_out_get_caps(avrs_content_t * a_content, uint8_t a_flow_
  * @param a_data_size
  * @return
  */
-int avrs_content_data_push(avrs_content_t * a_content, uint8_t a_flow_id, const void * a_data, size_t a_data_size)
+int avrs_content_data_push_for_everyone_unsafe( avrs_content_t * a_content, uint8_t a_flow_id, const void * a_data, size_t a_data_size)
+{
+    // Push GST input pipeline first;
+    avrs_content_data_push_pipeline(a_content, a_flow_id, a_data, a_data_size);
+
+    dap_context_t * l_context = dap_context_current();
+    assert(l_context);
+    dap_worker_t * l_worker = l_context->worker;
+    assert(l_worker); // While we have no dap_context_ch or smth like this we do restream only from worker
+
+
+    // Broadcast through all sessions
+    avrs_content_session_t * l_content_session, *l_tmp;
+    HASH_ITER(hh, a_content->sessions_out, l_content_session, l_tmp){
+        avrs_session_t * l_session = l_content_session->session;
+        assert(l_session);
+        dap_stream_ch_uuid_t l_avrs_ch_uuid = l_session->ch_uuid;
+        dap_events_socket_t * l_es_input = DAP_STREAM_WORKER(l_worker)->queue_ch_io_input[l_session->ch_worker_id] ;
+        avrs_ch_pkt_send_content_inter(l_es_input, l_avrs_ch_uuid, a_flow_id, l_content_session->content_id, a_data, a_data_size);
+    }
+
+    return 0;
+}
+
+
+/**
+ * @brief avrs_content_data_push_pipeline
+ * @param a_content
+ * @param a_flow_id
+ * @param a_data
+ * @param a_data_size
+ * @return
+ */
+int avrs_content_data_push_pipeline( avrs_content_t * a_content, uint8_t a_flow_id, const void * a_data, size_t a_data_size)
 {
     if( a_flow_id >= a_content->flows_count){
         log_it(L_WARNING, "Flow ID %u is too big (total count is %zd)", a_flow_id, a_content->flows_count);
         return -666;
     }
-    GstAppSrc * l_app_src = PVT(a_content)->in.app_src[a_flow_id];
-    assert( l_app_src);
 
-    GstBuffer * l_buffer = gst_buffer_new_memdup(a_data,a_data_size);
-    GstFlowReturn l_ret = gst_app_src_push_buffer(l_app_src, l_buffer);
-    if( l_ret == GST_FLOW_OK)
-        return 0;
-    else
-        return l_ret;
+    // Process attached GST pipeline (if present)
+    GstAppSrc * l_app_src = PVT(a_content)->in.app_src[a_flow_id];
+    if(l_app_src){
+        GstBuffer * l_buffer = gst_buffer_new_memdup(a_data,a_data_size);
+        GstFlowReturn l_ret = gst_app_src_push_buffer(l_app_src, l_buffer);
+        gst_buffer_unref(l_buffer);
+        if( l_ret != GST_FLOW_OK)
+            return l_ret;
+    }
+    return 0;
 }
+

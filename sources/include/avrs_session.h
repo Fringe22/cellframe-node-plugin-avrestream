@@ -22,6 +22,7 @@
 */
 #pragma once
 #include "avrs_content.h"
+#include "dap_stream_ch.h"
 #include "uthash.h"
 #include <dap_common.h>
 #include <dap_hash.h>
@@ -48,6 +49,8 @@ typedef struct avrs_session{
 
     dap_enc_key_t * enc_key; // If it has its own encryption for p2p streaming without reencoding
     avrs_ch_t * avrs_ch;
+    dap_stream_ch_uuid_t ch_uuid;
+    uint32_t ch_worker_id;
 
     // Cluster dynamic array
     avrs_cluster_t ** cluster;
@@ -64,7 +67,7 @@ typedef struct avrs_session{
     UT_hash_handle hh;
 } avrs_session_t;
 
-avrs_session_t * avrs_session_open(dap_hash_fast_t * a_session_id);
+avrs_session_t * avrs_session_open(avrs_ch_t * a_avrs_ch,dap_hash_fast_t * a_session_id);
 avrs_session_t * avrs_session_find( dap_hash_fast_t * a_session_id);
 void avrs_session_delete(avrs_session_t * a_session);
 
