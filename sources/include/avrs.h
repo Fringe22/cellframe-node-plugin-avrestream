@@ -38,6 +38,8 @@ typedef uint16_t avrs_role_t;
 #define AVRS_ROLE_SERVER               0x0100
 // Balancer split connections and content between servers
 #define AVRS_ROLE_BALANCER             0x0200
+//
+#define AVRS_ROLE_ALL                  0xFFFF
 
 
 #define AVRS_SUCCESS                         0x00000000
@@ -56,6 +58,7 @@ typedef uint16_t avrs_role_t;
 
 #define AVRS_ERROR_MEMBER_NOT_FOUND          0x00000300
 #define AVRS_ERROR_MEMBER_SECURITY_ISSUE     0x00000301
+#define AVRS_ERROR_MEMBER_INFO_PROBLEM       0x00000302
 
 #define AVRS_ERROR_SESSION_WRONG_REQUEST     0x00000400
 #define AVRS_ERROR_SESSION_NOT_OPENED        0x00000401

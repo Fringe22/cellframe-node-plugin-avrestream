@@ -23,6 +23,7 @@
 #include <dap_common.h>
 #include <dap_uuid.h>
 #include <dap_tsd.h>
+#include <stdio.h>
 #include "avrs.h"
 #include "avrs_ch_pkt.h"
 #include "avrs_cluster.h"
@@ -35,7 +36,13 @@
 
 #define LOG_TAG "avrs_ch_cluster"
 
-typedef int (*tsd_parse_callback_t)(avrs_ch_t *a_avrs_ch,dap_tsd_t* l_tsd, size_t l_tsd_offset,avrs_ch_pkt_cluster_t * a_pkt, size_t a_pkt_args_size, dap_guuid_t a_guuid, bool a_is_guuid, void * a_arg);
+typedef int (*tsd_parse_callback_t)(avrs_ch_t *a_avrs_ch,dap_tsd_t* a_tsd, size_t a_tsd_offset,avrs_ch_pkt_cluster_t * a_pkt, size_t a_pkt_args_size, dap_guuid_t a_guuid, bool a_is_guuid, void * a_arg);
+
+typedef int (*tsd_parse_member_id_and_check_sign_callback_t)(avrs_ch_t *a_avrs_ch, dap_tsd_t* a_tsd, avrs_cluster_t * a_cluster,  dap_hash_fast_t * a_member_id, void * a_arg);
+typedef int (*tsd_parse_member_and_check_callback_t)(avrs_ch_t *a_avrs_ch,dap_tsd_t* a_tsd, avrs_cluster_t * a_cluster, avrs_cluster_member_t * a_member, avrs_cluster_member_t * a_member_to, dap_hash_fast_t * a_member_to_id, void * a_arg);
+
+typedef int (*tsd_parse_member_content_and_check_callback_t)(avrs_ch_t *a_avrs_ch,dap_tsd_t* a_tsd, avrs_cluster_t * a_cluster, avrs_cluster_member_t * a_member, avrs_cluster_member_t * a_member_to, dap_hash_fast_t * a_member_to_id,
+                                                             avrs_content_t * a_content, dap_guuid_t a_content_id, void * a_arg);
 
 // Cluster callbacks
 static avrs_ch_pkt_cluster_callback_t * s_pkt_in_cluster_callbacks = NULL;
@@ -44,10 +51,16 @@ static size_t s_pkt_in_cluster_callbacks_size = 0;
 
 
 // Parse callback helpers
-static int s_tsd_parse_callback_type_create(avrs_ch_t *a_avrs_ch,dap_tsd_t* l_tsd, size_t l_tsd_offset,avrs_ch_pkt_cluster_t * a_pkt, size_t a_pkt_args_size, dap_guuid_t a_guuid, bool a_is_guuid, void * a_arg);
-static int s_tsd_parse_callback_type_member_join_request(avrs_ch_t *a_avrs_ch,dap_tsd_t* l_tsd, size_t l_tsd_offset,avrs_ch_pkt_cluster_t * a_pkt, size_t a_pkt_args_size, dap_guuid_t a_guuid, bool a_is_guuid, void * a_arg);
-static int s_tsd_parse_callback_type_member_approve(avrs_ch_t *a_avrs_ch,dap_tsd_t* l_tsd, size_t l_tsd_offset,avrs_ch_pkt_cluster_t * a_pkt, size_t a_pkt_args_size, dap_guuid_t a_guuid, bool a_is_guuid, void * a_arg);
-static int s_tsd_parse_callback_type_content_add(avrs_ch_t *a_avrs_ch,dap_tsd_t* l_tsd, size_t l_tsd_offset,avrs_ch_pkt_cluster_t * a_pkt, size_t a_pkt_args_size, dap_guuid_t a_guuid, bool a_is_guuid, void * a_arg);
+static int s_tsd_parse_callback_type_create(avrs_ch_t *a_avrs_ch,dap_tsd_t* a_tsd, size_t a_tsd_offset,avrs_ch_pkt_cluster_t * a_pkt, size_t a_pkt_args_size, dap_guuid_t a_guuid, bool a_is_guuid, void * a_arg);
+static int s_tsd_parse_callback_type_member_request_add(avrs_ch_t *a_avrs_ch,dap_tsd_t* a_tsd, avrs_cluster_t * a_cluster, dap_hash_fast_t * a_member_id, void * a_arg);
+static int s_tsd_parse_callback_type_member_approve(avrs_ch_t *a_avrs_ch,dap_tsd_t* l_tsd, avrs_cluster_t * a_cluster, avrs_cluster_member_t * a_member, avrs_cluster_member_t * a_member_to, dap_hash_fast_t * a_member_to_id, void * a_arg);
+static int s_tsd_parse_callback_type_content_add(avrs_ch_t *a_avrs_ch,dap_tsd_t* a_tsd, avrs_cluster_t * a_cluster, avrs_cluster_member_t * a_member, avrs_cluster_member_t * a_member_to, dap_hash_fast_t * a_member_to_id, void * a_arg);
+
+static int s_parse_cluster_pkt_get_member_and_check_callback_wrap(avrs_ch_t *a_avrs_ch, dap_tsd_t* l_tsd, avrs_cluster_t * a_cluster,  dap_hash_fast_t * a_member_id, void * a_arg);
+
+// Smaller routines
+static int s_tsd_parse_member_info(avrs_ch_t *a_avrs_ch, char ** a_member_info_ptr, const char * a_member_info_name, const char * a_member_info_name_error, dap_tsd_t * a_tsd);
+
 
 // Check and parse functions
 static inline int s_parse_cluster_pkt_and_verify(avrs_ch_t *a_avrs_ch, avrs_ch_pkt_cluster_t * a_pkt, size_t a_pkt_args_size, dap_hash_fast_t * a_member_id,
@@ -55,16 +68,16 @@ static inline int s_parse_cluster_pkt_and_verify(avrs_ch_t *a_avrs_ch, avrs_ch_p
                                                                     tsd_parse_callback_t a_parse_callback, void * a_arg);
 
 static inline int s_parse_cluster_pkt_get_member_id_and_verify_sign(avrs_ch_t *a_avrs_ch,avrs_cluster_t ** a_cluster, dap_hash_fast_t * a_member_id, avrs_ch_pkt_cluster_t * a_pkt, size_t a_pkt_args_size,
-                                                                    tsd_parse_callback_t a_parse_callback, void * a_arg);
-static inline avrs_cluster_t * s_parse_cluster_pkt_and_verify_owner(avrs_ch_t *a_avrs_ch, avrs_ch_pkt_cluster_t * a_pkt, size_t a_pkt_args_size,tsd_parse_callback_t a_parse_callback, void * a_arg);
+                                                                    tsd_parse_member_id_and_check_sign_callback_t a_parse_callback, void * a_arg);
+static inline avrs_cluster_t * s_parse_cluster_pkt_and_verify_owner(avrs_ch_t *a_avrs_ch, avrs_ch_pkt_cluster_t * a_pkt, size_t a_pkt_args_size,tsd_parse_member_id_and_check_sign_callback_t a_parse_callback, void * a_arg);
 
-static inline int s_parse_cluster_pkt_get_member_and_check(avrs_ch_t *a_avrs_ch, avrs_cluster_t ** a_cluster,  avrs_cluster_member_t **a_member_op, avrs_cluster_member_t **a_member_to,
+static inline int s_parse_cluster_pkt_get_member_and_check(avrs_ch_t *a_avrs_ch, avrs_cluster_t ** a_cluster,  avrs_cluster_member_t **a_member_op, avrs_cluster_member_t **a_member_to, dap_hash_fast_t * a_member_to_id,
                                                            avrs_role_t a_roles,bool a_pass_if_himself,
                                                            avrs_ch_pkt_cluster_t * a_pkt, size_t a_pkt_args_size,
-                                                                    tsd_parse_callback_t a_parse_callback, void * a_arg);
+                                                                    tsd_parse_member_and_check_callback_t a_parse_callback, void * a_arg);
 static inline int s_parse_cluster_pkt_get_member_content_check(avrs_ch_t *a_avrs_ch, avrs_cluster_t ** a_cluster, avrs_cluster_member_t **a_member_op, avrs_content_t **a_content,avrs_role_t a_roles, bool a_pass_if_itself,
                                                            avrs_ch_pkt_cluster_t * a_pkt, size_t a_pkt_args_size,
-                                                                    tsd_parse_callback_t a_parse_callback, void * a_arg);
+                                                                    tsd_parse_member_content_and_check_callback_t a_parse_callback, void * a_arg);
 
 
 /**
@@ -126,15 +139,34 @@ void avrs_ch_pkt_in_cluster(avrs_ch_t * a_avrs_ch, avrs_ch_pkt_cluster_t *a_pkt,
         } break;
         case AVRS_CH_PKT_CLUSTER_TYPE_INFO:{
         } break;
-        case AVRS_CH_PKT_CLUSTER_TYPE_LIST:{
+        case AVRS_CH_PKT_CLUSTER_TYPE_LIST_REQUEST:{
+            void * l_data_out = NULL;
+            size_t l_data_out_size = 0;
+            size_t l_clusters_count = avrs_cluster_all_serialize_tsd(&l_data_out, &l_data_out_size);
+
+            char l_ret_str[32];
+            l_ret_str[0] = 0;
+
+            snprintf(l_ret_str, sizeof(l_ret_str),"CLUSTERS_COUNT_%zd", l_clusters_count);
+            avrs_ch_pkt_send_retcode_unsafe(a_avrs_ch->ch, AVRS_SUCCESS , l_ret_str);
+
+            if( l_data_out && l_data_out_size){
+                avrs_ch_pkt_send_cluster_unsafe(a_avrs_ch->ch,
+                                                AVRS_CH_PKT_CLUSTER_TYPE_LIST_RESPONSE ,
+                                                l_data_out,l_data_out_size );
+                DAP_DELETE(l_data_out);
+            }
+
         } break;
+        case AVRS_CH_PKT_CLUSTER_TYPE_LIST_RESPONSE:{
+        }break;
         case AVRS_CH_PKT_CLUSTER_TYPE_MEMBER_REQUEST_ADD:{
             dap_hash_fast_t l_member_id = {};
             avrs_cluster_member_t * l_member = DAP_NEW_Z(avrs_cluster_member_t);
 
             // No correct GUUID was present or no sign or smth else goes wrong
-            if( s_parse_cluster_pkt_get_member_id_and_verify_sign(a_avrs_ch, &l_cluster, &l_member_id,a_pkt,a_pkt_args_size,s_tsd_parse_callback_type_member_join_request, l_member) != 0){
-                DAP_DELETE(l_member);
+            if( s_parse_cluster_pkt_get_member_id_and_verify_sign(a_avrs_ch, &l_cluster, &l_member_id,a_pkt,a_pkt_args_size,s_tsd_parse_callback_type_member_request_add, l_member) != 0){
+                avrs_cluster_member_delete(l_member);
                 break;
             }
             memcpy(&l_member->id, &l_member_id, sizeof(l_member->id));
@@ -146,16 +178,22 @@ void avrs_ch_pkt_in_cluster(avrs_ch_t * a_avrs_ch, avrs_ch_pkt_cluster_t *a_pkt,
         } break;
         case AVRS_CH_PKT_CLUSTER_TYPE_MEMBER_REQUEST_APPROVE:{
             avrs_cluster_member_t * l_member_op = NULL; // member that signs this packet
-            avrs_cluster_member_t * l_member_to_approve = NULL; // member thats we operate with
-            if(s_parse_cluster_pkt_get_member_and_check(a_avrs_ch, &l_cluster, &l_member_op,NULL,
+            dap_hash_fast_t l_member_to_id = {};
+            if(s_parse_cluster_pkt_get_member_and_check(a_avrs_ch, &l_cluster, &l_member_op,NULL,&l_member_to_id,
                                                         AVRS_ROLE_HOST | AVRS_ROLE_OPERATOR, false,
-                                                        a_pkt, a_pkt_args_size,s_tsd_parse_callback_type_member_approve, &l_member_to_approve) != 0 ){
+                                                        a_pkt, a_pkt_args_size,NULL, NULL) != 0 ){
                 log_it(L_WARNING,"Some checks haven't passed");
                 break;
             }
             assert (l_cluster);
             assert (l_member_op);
-            assert (l_member_to_approve);
+
+            if ( dap_hash_fast_is_blank(&l_member_to_id)){
+                avrs_ch_pkt_send_retcode_unsafe(a_avrs_ch->ch, AVRS_ERROR_MEMBER_NOT_FOUND, "CLUSTER_MEMBER_APPROVE_ID_NOT_PRESENT");
+                break;
+            }
+
+            avrs_cluster_member_t * l_member_to_approve = avrs_cluster_member_request_find( l_cluster, &l_member_to_id);
 
             if( !l_member_to_approve){
                 avrs_ch_pkt_send_retcode_unsafe(a_avrs_ch->ch, AVRS_ERROR_MEMBER_NOT_FOUND, "CLUSTER_MEMBER_APPROVE_NOT_FOUND");
@@ -167,7 +205,7 @@ void avrs_ch_pkt_in_cluster(avrs_ch_t * a_avrs_ch, avrs_ch_pkt_cluster_t *a_pkt,
         case AVRS_CH_PKT_CLUSTER_TYPE_MEMBER_REMOVE:{
             avrs_cluster_member_t * l_member_to_remove = NULL;
             avrs_cluster_member_t * l_member_op = NULL; // member that signs this packet
-            if(s_parse_cluster_pkt_get_member_and_check(a_avrs_ch, &l_cluster, &l_member_op,&l_member_to_remove,
+            if(s_parse_cluster_pkt_get_member_and_check(a_avrs_ch, &l_cluster, &l_member_op,&l_member_to_remove, NULL,
                                                         AVRS_ROLE_HOST | AVRS_ROLE_OPERATOR, true,
                                                         a_pkt, a_pkt_args_size,NULL, NULL) != 0 ){
                 log_it(L_WARNING,"Some checks haven't passed or smth is missing in request");
@@ -180,10 +218,10 @@ void avrs_ch_pkt_in_cluster(avrs_ch_t * a_avrs_ch, avrs_ch_pkt_cluster_t *a_pkt,
             avrs_cluster_member_delete(l_member_to_remove);
         } break;
         case AVRS_CH_PKT_CLUSTER_TYPE_CONTENT_ADD:{
-            avrs_cluster_member_t * l_member_to_remove = NULL;
+            avrs_cluster_member_t * l_member_to = NULL;
             avrs_cluster_member_t * l_member_op = NULL; // member that signs this packet
             avrs_content_t * l_content = avrs_content_new();
-            if(s_parse_cluster_pkt_get_member_and_check(a_avrs_ch, &l_cluster, &l_member_op,&l_member_to_remove,
+            if(s_parse_cluster_pkt_get_member_and_check(a_avrs_ch, &l_cluster, &l_member_op,NULL,NULL,
                                                         AVRS_ROLE_HOST | AVRS_ROLE_OPERATOR| AVRS_ROLE_SERVER, true,
                                                         a_pkt, a_pkt_args_size,s_tsd_parse_callback_type_content_add, l_content) != 0 ){
                 log_it(L_WARNING,"Some checks haven't passed or smth is missing in request or wrong");
@@ -192,7 +230,7 @@ void avrs_ch_pkt_in_cluster(avrs_ch_t * a_avrs_ch, avrs_ch_pkt_cluster_t *a_pkt,
             }
             assert (l_cluster);
             assert (l_member_op);
-            assert (l_member_to_remove);
+            assert (l_member_to);
 
             avrs_cluster_content_add( l_cluster, l_content);
         }break;
@@ -211,8 +249,39 @@ void avrs_ch_pkt_in_cluster(avrs_ch_t * a_avrs_ch, avrs_ch_pkt_cluster_t *a_pkt,
             assert (l_member_op);
             assert (l_content);
             avrs_content_delete(l_content);
-
         }break;
+        case AVRS_CH_PKT_CLUSTER_TYPE_CONTENT_LIST_REQUEST:{
+            avrs_cluster_member_t * l_member = NULL; // member that signs this packet
+            if(s_parse_cluster_pkt_get_member_and_check(a_avrs_ch, &l_cluster, &l_member,NULL, NULL,
+                                                        AVRS_ROLE_ALL, false,
+                                                        a_pkt, a_pkt_args_size,NULL, NULL) != 0 ){
+                log_it(L_WARNING,"Not cluster's member to request the content's list");
+                break;
+            }
+            assert (l_cluster);
+            assert (l_member);
+
+            void * l_data_out = NULL;
+            size_t l_data_out_size = 0;
+            size_t l_clusters_count = avrs_cluster_content_all_serialize_tsd(l_cluster, &l_data_out, &l_data_out_size);
+
+            char l_ret_str[32];
+            l_ret_str[0] = 0;
+
+            snprintf(l_ret_str, sizeof(l_ret_str),"CLUSTER_CONTENTS_COUNT_%zd", l_clusters_count);
+            avrs_ch_pkt_send_retcode_unsafe(a_avrs_ch->ch, AVRS_SUCCESS , l_ret_str);
+
+            if( l_data_out && l_data_out_size){
+                avrs_ch_pkt_send_cluster_unsafe(a_avrs_ch->ch,
+                                                AVRS_CH_PKT_CLUSTER_TYPE_CONTENT_LIST_RESPONSE ,
+                                                l_data_out,l_data_out_size );
+                DAP_DELETE(l_data_out);
+            }
+
+        } break;
+        case AVRS_CH_PKT_CLUSTER_TYPE_CONTENT_LIST_RESPONSE:{
+
+        } break;
         case AVRS_CH_PKT_CLUSTER_TYPE_BALANCE_REQUEST:{
         }break;
         case AVRS_CH_PKT_CLUSTER_TYPE_BALANCE_RESPONSE:{
@@ -258,27 +327,30 @@ static int s_tsd_parse_callback_type_create(avrs_ch_t *a_avrs_ch,dap_tsd_t* l_ts
 }
 
 /**
- * @brief s_tsd_parse_callback_type_member_join_request
+ * @brief s_tsd_parse_member_info
  * @param a_avrs_ch
- * @param l_tsd
- * @param l_tsd_offset
- * @param a_pkt
- * @param a_pkt_args_size
- * @param a_guuid
- * @param a_is_guuid
- * @param a_arg
+ * @param a_member_info_ptr
+ * @param a_tsd
  * @return
  */
-static int s_tsd_parse_callback_type_member_join_request(avrs_ch_t *a_avrs_ch,dap_tsd_t* l_tsd, size_t l_tsd_offset,avrs_ch_pkt_cluster_t * a_pkt, size_t a_pkt_args_size, dap_guuid_t a_guuid, bool a_is_guuid, void * a_arg)
+static int s_tsd_parse_member_info(avrs_ch_t *a_avrs_ch, char ** a_member_info_ptr, const char * a_member_info_name, const char * a_member_info_name_error, dap_tsd_t * a_tsd)
 {
+    if (a_tsd->size > AVRS_CLUSTER_MEMBER_INFO_STRING_SIZE_MAX){
+        log_it(L_WARNING, "%s size %u is too big (should be not bigger than %u)",a_member_info_name, a_tsd->size, AVRS_CLUSTER_MEMBER_INFO_STRING_SIZE_MAX);
+        avrs_ch_pkt_send_retcode_unsafe(a_avrs_ch->ch, AVRS_ERROR_MEMBER_INFO_PROBLEM , a_member_info_name_error );
+        return -101;
+    }
+    if( *a_member_info_ptr)
+        DAP_DELETE(*a_member_info_ptr);
+    *a_member_info_ptr = strdup( dap_tsd_get_string_const(a_tsd) );
     return 0;
 }
 
 /**
- * @brief s_tsd_parse_callback_type_member_join
+ * @brief s_tsd_parse_callback_type_member_join_request
  * @param a_avrs_ch
- * @param l_tsd
- * @param l_tsd_offset
+ * @param a_tsd
+ * @param a_tsd_offset
  * @param a_pkt
  * @param a_pkt_args_size
  * @param a_guuid
@@ -286,31 +358,67 @@ static int s_tsd_parse_callback_type_member_join_request(avrs_ch_t *a_avrs_ch,da
  * @param a_arg
  * @return
  */
-static int s_tsd_parse_callback_type_member_approve(avrs_ch_t *a_avrs_ch,dap_tsd_t* l_tsd, size_t l_tsd_offset,avrs_ch_pkt_cluster_t * a_pkt, size_t a_pkt_args_size, dap_guuid_t a_guuid, bool a_is_guuid, void * a_arg)
+static int s_tsd_parse_callback_type_member_request_add(avrs_ch_t *a_avrs_ch,dap_tsd_t* a_tsd, avrs_cluster_t * a_cluster, dap_hash_fast_t * a_member_id, void * a_arg)
 {
-    return 0;
+    avrs_cluster_member_t * l_member = (avrs_cluster_member_t * ) a_arg;
+    int l_ret = 0;
+    switch(a_tsd->type){
+        case AVRS_CH_PKT_CLUSTER_ARG_MEMBER_ADDR:
+            l_member->addr = dap_tsd_get_scalar(a_tsd, avrs_cluster_member_addr_t);
+        break;
+        case AVRS_CH_PKT_CLUSTER_ARG_MEMBER_STATUS:
+            l_ret = s_tsd_parse_member_info ( a_avrs_ch, &l_member->info.status, "Status", "MEMBER_STATUS_SIZE_TOO_BIG", a_tsd);
+        break;
+        case AVRS_CH_PKT_CLUSTER_ARG_MEMBER_TITLE:
+            l_ret = s_tsd_parse_member_info ( a_avrs_ch, &l_member->info.title, "Title", "MEMBER_TITLE_SIZE_TOO_BIG", a_tsd);
+        break;
+        case AVRS_CH_PKT_CLUSTER_ARG_MEMBER_DISPLAY_NAME:
+            l_ret = s_tsd_parse_member_info ( a_avrs_ch, &l_member->info.name_display, "Display name", "MEMBER_DISPLAY_NAME_SIZE_TOO_BIG", a_tsd);
+        break;
+        case AVRS_CH_PKT_CLUSTER_ARG_MEMBER_NAME:
+            l_ret = s_tsd_parse_member_info ( a_avrs_ch, &l_member->info.name, "Name", "MEMBER_NAME_SIZE_TOO_BIG", a_tsd);
+        break;
+        case AVRS_CH_PKT_CLUSTER_ARG_MEMBER_SECOND_NAME:
+            l_ret = s_tsd_parse_member_info ( a_avrs_ch, &l_member->info.name_second, "Second name", "MEMBER_SECOND_NAME_SIZE_TOO_BIG", a_tsd);
+        break;
+        case AVRS_CH_PKT_CLUSTER_ARG_MEMBER_SURNAME:
+            l_ret = s_tsd_parse_member_info ( a_avrs_ch, &l_member->info.surname, "Surname", "MEMBER_SURNAME_SIZE_TOO_BIG", a_tsd);
+        break;
+        case AVRS_CH_PKT_CLUSTER_ARG_MEMBER_PATRONIM:
+            l_ret = s_tsd_parse_member_info ( a_avrs_ch, &l_member->info.patronim, "Patronim", "MEMBER_PATRONIM_SIZE_TOO_BIG", a_tsd);
+        break;
+        case AVRS_CH_PKT_CLUSTER_ARG_MEMBER_AVATAR:
+            if (a_tsd->size > AVRS_CLUSTER_MEMBER_AVATAR_SIZE_MAX){
+                log_it(L_WARNING, "Avatar size %u is too big (should be not bigger than %u)", a_tsd->size, AVRS_CLUSTER_MEMBER_AVATAR_SIZE_MAX);
+                avrs_ch_pkt_send_retcode_unsafe(a_avrs_ch->ch, AVRS_ERROR_MEMBER_INFO_PROBLEM , "MEMBER_AVATAR_SIZE_TOO_BIG");
+                return -110;
+            }
+            l_member->info.avatar = DAP_DUP_SIZE(a_tsd->data, a_tsd->size);
+        break;
+        default: l_ret = 1; // Code of unknown TSD type
+    }
+    return l_ret;
 }
 
 /**
  * @brief s_tsd_parse_callback_type_content_add
  * @param a_avrs_ch
- * @param l_tsd
- * @param l_tsd_offset
- * @param a_pkt
- * @param a_pkt_args_size
- * @param a_guuid
- * @param a_is_guuid
+ * @param a_tsd
+ * @param a_cluster
+ * @param a_member
+ * @param a_member_to
+ * @param a_member_to_id
  * @param a_arg
  * @return
  */
-static int s_tsd_parse_callback_type_content_add(avrs_ch_t *a_avrs_ch,dap_tsd_t* l_tsd, size_t l_tsd_offset,avrs_ch_pkt_cluster_t * a_pkt, size_t a_pkt_args_size, dap_guuid_t a_guuid, bool a_is_guuid, void * a_arg)
+static int s_tsd_parse_callback_type_content_add(avrs_ch_t *a_avrs_ch,dap_tsd_t* a_tsd, avrs_cluster_t * a_cluster, avrs_cluster_member_t * a_member, avrs_cluster_member_t * a_member_to, dap_hash_fast_t * a_member_to_id, void * a_arg)
 {
     assert(a_arg);
     avrs_content_t * l_content=(avrs_content_t *) a_arg;
-    switch(l_tsd->type){
-        case AVRS_CH_PKT_CLUSTER_ARG_CONTENT_ID: l_content->id = dap_tsd_get_scalar(l_tsd,dap_guuid_t); break;
+    switch(a_tsd->type){
+        case AVRS_CH_PKT_CLUSTER_ARG_CONTENT_ID: l_content->guuid = dap_tsd_get_scalar(a_tsd,dap_guuid_t); break;
         case AVRS_CH_PKT_CLUSTER_ARG_CONTENT_FLOWS:{
-            const char * l_tsd_string = dap_tsd_get_string_const(l_tsd);
+            const char * l_tsd_string = dap_tsd_get_string_const(a_tsd);
             if (dap_strcmp(l_tsd_string, DAP_TSD_CORRUPTED_STRING) != 0 ){
                 l_content->flows_count = strlen(l_content->flows);
                 l_content->flows = dap_strdup(l_tsd_string);
@@ -322,9 +430,9 @@ static int s_tsd_parse_callback_type_content_add(avrs_ch_t *a_avrs_ch,dap_tsd_t*
             }
         }break;
         case AVRS_CH_PKT_CLUSTER_ARG_CONTENT_FLOW_CODEC: {
-            avrs_ch_pkt_tsd_flow_t * l_tsd_flow = (avrs_ch_pkt_tsd_flow_t *) l_tsd->data;
-            if(l_tsd->size < sizeof(*l_tsd_flow)){
-                log_it(L_WARNING, "Too small TSD flow packet %u bytes when minimum %zd", l_tsd->size, sizeof (*l_tsd_flow));
+            avrs_ch_pkt_tsd_flow_t * l_tsd_flow = (avrs_ch_pkt_tsd_flow_t *) a_tsd->data;
+            if(a_tsd->size < sizeof(*l_tsd_flow)){
+                log_it(L_WARNING, "Too small TSD flow packet %u bytes when minimum %zd", a_tsd->size, sizeof (*l_tsd_flow));
                 avrs_ch_pkt_send_retcode_unsafe(a_avrs_ch->ch, AVRS_ERROR_CONTENT_INFO_CORRUPTED , "CLUSTER_PKT_CONTENT_FLOW_TSD_TOO_SMALL");
                 return -103;
             }
@@ -333,7 +441,7 @@ static int s_tsd_parse_callback_type_content_add(avrs_ch_t *a_avrs_ch,dap_tsd_t*
                 avrs_ch_pkt_send_retcode_unsafe(a_avrs_ch->ch, AVRS_ERROR_CONTENT_INFO_CORRUPTED , "CLUSTER_PKT_CONTENT_FLOW_ID_TOO_BIG");
                 return -104;
             }
-            size_t l_tsd_flow_data_size = l_tsd->size - sizeof(*l_tsd_flow);
+            size_t l_tsd_flow_data_size = a_tsd->size - sizeof(*l_tsd_flow);
             if( l_tsd_flow_data_size){
                 if ( l_tsd_flow->data[l_tsd_flow_data_size-1] != '\0' ){// Its not null-terminated string!
                     log_it (L_WARNING, "TSD flow data is not null-terminated string when expected to be");
@@ -398,6 +506,7 @@ static inline int s_parse_cluster_pkt_and_verify(avrs_ch_t *a_avrs_ch, avrs_ch_p
             }break;
             default:
                 if(a_parse_callback){
+
                     int l_parse_ret = a_parse_callback(a_avrs_ch, l_tsd, l_tsd_offset, a_pkt, a_pkt_args_size, l_guuid, l_is_guuid, a_arg) ;
                     if( l_parse_ret == 1){ // Just unknown packet
                         log_it(L_WARNING, "Unknown cluster packet arg id 0x%04hu", l_tsd->type);
@@ -419,6 +528,48 @@ lb_ret:
 }
 
 /**
+ * @brief The member_id_and_verify_sign_args struct
+ */
+struct member_id_and_verify_sign_args
+{
+    tsd_parse_member_id_and_check_sign_callback_t callback;
+    avrs_cluster_t * cluster;
+    avrs_cluster_member_t * member;
+    dap_hash_fast_t member_id;
+    void * arg;
+};
+
+/**
+ * @brief s_get_member_id_and_verify_sign_callback_wrapper
+ * @param a_avrs_ch
+ * @param l_tsd
+ * @param l_tsd_offset
+ * @param a_pkt
+ * @param a_pkt_args_size
+ * @param a_guuid
+ * @param a_is_guuid
+ * @param a_arg
+ * @return
+ */
+int s_get_member_id_and_verify_sign_callback_wrapper(avrs_ch_t *a_avrs_ch,dap_tsd_t* l_tsd, size_t l_tsd_offset,avrs_ch_pkt_cluster_t * a_pkt, size_t a_pkt_args_size, dap_guuid_t a_guuid, bool a_is_guuid, void * a_arg)
+{
+    struct member_id_and_verify_sign_args * l_args = (struct member_id_and_verify_sign_args*) a_arg;
+    if( !a_is_guuid ){
+        avrs_ch_pkt_send_retcode_unsafe(a_avrs_ch->ch, AVRS_ERROR_CLUSTER_WRONG_REQUEST, "GUUID_NOT_PRESENT");
+        return -5;
+    }
+
+    if(! l_args->cluster){
+        l_args->cluster = avrs_cluster_find(a_guuid);
+        if ( ! l_args->cluster ){
+                avrs_ch_pkt_send_retcode_unsafe(a_avrs_ch->ch, AVRS_ERROR_CLUSTER_NOT_FOUND, "GUUID_NOT_FOUND");
+                return -6;
+        }
+    }
+    return l_args->callback ? l_args->callback( a_avrs_ch, l_tsd, l_args->cluster, &l_args->member_id, l_args->arg) : 0;
+}
+
+/**
  * @brief s_parse_cluster_pkt_get_member_id_and_verify_sign
  * @param a_avrs_ch
  * @param a_cluster
@@ -430,35 +581,28 @@ lb_ret:
  * @return
  */
 static inline int s_parse_cluster_pkt_get_member_id_and_verify_sign(avrs_ch_t *a_avrs_ch,avrs_cluster_t ** a_cluster, dap_hash_fast_t * a_member_id, avrs_ch_pkt_cluster_t * a_pkt, size_t a_pkt_args_size,
-                                                                    tsd_parse_callback_t a_parse_callback, void * a_arg)
+                                                                    tsd_parse_member_id_and_check_sign_callback_t a_parse_callback, void * a_arg)
 {
     dap_guuid_t l_guuid={0};
     bool l_is_guuid = false;
-    int l_parse_ret = s_parse_cluster_pkt_and_verify(a_avrs_ch, a_pkt, a_pkt_args_size, a_member_id,&l_guuid,&l_is_guuid, a_parse_callback, a_arg);
+    struct member_id_and_verify_sign_args l_args = { .callback = a_parse_callback, .arg = a_arg };
+    int l_parse_ret = s_parse_cluster_pkt_and_verify(a_avrs_ch, a_pkt, a_pkt_args_size, a_member_id,&l_guuid,&l_is_guuid,
+                                                     s_get_member_id_and_verify_sign_callback_wrapper, &l_args);
     if(l_parse_ret != 0){
         return l_parse_ret;
     }
 
-    if( !l_is_guuid ){
-        avrs_ch_pkt_send_retcode_unsafe(a_avrs_ch->ch, AVRS_ERROR_CLUSTER_WRONG_REQUEST, "GUUID_NOT_PRESENT");
-        return -5;
-    }
-
-    avrs_cluster_t *l_cluster = avrs_cluster_find(l_guuid);
-    if( !l_cluster){
-        avrs_ch_pkt_send_retcode_unsafe(a_avrs_ch->ch, AVRS_ERROR_CLUSTER_NOT_FOUND, "GUUID_NOT_FOUND");
-        return -6;
-    }
-
-
     // Packet wasn't signed so no member_id was extracted
-    if( dap_hash_fast_is_blank(a_member_id) ){
+    if( dap_hash_fast_is_blank(&l_args.member_id ) ){
         avrs_ch_pkt_send_retcode_unsafe(a_avrs_ch->ch, AVRS_ERROR_SIGN_NOT_PRESENT, "SIGN_NOT_PRESENT");
         return -7;
     }
 
     if( a_cluster)
-        *a_cluster = l_cluster;
+        *a_cluster = l_args.cluster;
+    if ( a_member_id )
+        *a_member_id = l_args.member_id;
+
     return 0;
 }
 
@@ -469,7 +613,7 @@ static inline int s_parse_cluster_pkt_get_member_id_and_verify_sign(avrs_ch_t *a
  * @param a_pkt_args_size
  * @return
  */
-static inline avrs_cluster_t * s_parse_cluster_pkt_and_verify_owner(avrs_ch_t *a_avrs_ch, avrs_ch_pkt_cluster_t * a_pkt, size_t a_pkt_args_size,tsd_parse_callback_t a_parse_callback, void * a_arg)
+static inline avrs_cluster_t * s_parse_cluster_pkt_and_verify_owner(avrs_ch_t *a_avrs_ch, avrs_ch_pkt_cluster_t * a_pkt, size_t a_pkt_args_size,tsd_parse_member_id_and_check_sign_callback_t a_parse_callback, void * a_arg)
 {
     dap_hash_fast_t l_id={};
     avrs_cluster_t * l_ret = NULL;
@@ -488,9 +632,16 @@ static inline avrs_cluster_t * s_parse_cluster_pkt_and_verify_owner(avrs_ch_t *a
  * @brief The tsd_parse_callback_wrap struct
  */
 struct callback_parse_member_args{
-    tsd_parse_callback_t callback;
+    tsd_parse_member_and_check_callback_t callback;
     void * arg;
-    dap_hash_fast_t member_to_hash;
+    bool pass_if_itself;
+    avrs_role_t roles;
+
+    dap_hash_fast_t member_id;
+    avrs_cluster_member_t * member;
+
+    dap_hash_fast_t member_to_id;
+    avrs_cluster_member_t * member_to;
 };
 /**
  * @brief s_parse_cluster_pkt_get_member_and_check_callback_wrap
@@ -504,12 +655,22 @@ struct callback_parse_member_args{
  * @param a_arg
  * @return
  */
-static int s_parse_cluster_pkt_get_member_and_check_callback_wrap(avrs_ch_t *a_avrs_ch,dap_tsd_t* l_tsd, size_t l_tsd_offset,
-                                                                   avrs_ch_pkt_cluster_t * a_pkt, size_t a_pkt_args_size, dap_guuid_t a_guuid,
-                                                                   bool a_is_guuid, void * a_arg)
+static int s_parse_cluster_pkt_get_member_and_check_callback_wrap(avrs_ch_t *a_avrs_ch, dap_tsd_t* l_tsd, avrs_cluster_t * a_cluster,  dap_hash_fast_t * a_member_id, void * a_arg)
 {
     assert(a_arg);
     struct callback_parse_member_args * l_args=(struct callback_parse_member_args *) a_arg;
+
+    // Check for member
+    if (! l_args->member){
+        l_args->member=  avrs_cluster_member_find(a_cluster, a_member_id);
+        if(!l_args->member){
+            avrs_ch_pkt_send_retcode_unsafe(a_avrs_ch->ch, AVRS_ERROR_MEMBER_NOT_FOUND, "CLUSTER_MEMBER_OP_APPROVE_NOT_FOUND");
+            return -12;
+        }
+        l_args->member_to = l_args->member;
+        l_args->member_to_id = l_args->member->id; // may be a useless but why not? lets optimize some time after
+    }
+
     switch(l_tsd->type){
         case AVRS_CH_PKT_CLUSTER_ARG_MEMBER:
             if(l_tsd->size != sizeof(dap_hash_fast_t)){
@@ -518,11 +679,11 @@ static int s_parse_cluster_pkt_get_member_and_check_callback_wrap(avrs_ch_t *a_a
                         sizeof(dap_hash_fast_t), l_tsd->size );
                 return -13;
             }
-            memcpy(&l_args->member_to_hash, l_tsd->data, sizeof(l_args->member_to_hash));
+            memcpy(&l_args->member_to_id, l_tsd->data, sizeof(l_args->member_to_id));
+            l_args->member_to = avrs_cluster_member_find( a_cluster, & l_args->member_to_id); // If not found - nothing bad, may be its in another table
         break;
         default:
-            return l_args->callback ? l_args->callback(a_avrs_ch, l_tsd, l_tsd_offset, a_pkt,
-                                                       a_pkt_args_size, a_guuid, a_is_guuid, a_arg)
+            return l_args->callback ? l_args->callback(a_avrs_ch, l_tsd, a_cluster, l_args->member, l_args->member_to, &l_args->member_to_id, l_args->arg)
                                      : 1; // Code of unknown TSD type
     }
     return 0;
@@ -542,15 +703,16 @@ static int s_parse_cluster_pkt_get_member_and_check_callback_wrap(avrs_ch_t *a_a
  * @param a_arg
  * @return
  */
-static inline int s_parse_cluster_pkt_get_member_and_check(avrs_ch_t *a_avrs_ch, avrs_cluster_t ** a_cluster, avrs_cluster_member_t **a_member_op, avrs_cluster_member_t **a_member_to,avrs_role_t a_roles, bool a_pass_if_itself,
+static inline int s_parse_cluster_pkt_get_member_and_check(avrs_ch_t *a_avrs_ch, avrs_cluster_t ** a_cluster, avrs_cluster_member_t **a_member_op, avrs_cluster_member_t **a_member_to,dap_hash_fast_t * a_member_to_id,avrs_role_t a_roles, bool a_pass_if_itself,
                                                            avrs_ch_pkt_cluster_t * a_pkt, size_t a_pkt_args_size,
-                                                                    tsd_parse_callback_t a_parse_callback, void * a_arg)
+                                                                    tsd_parse_member_and_check_callback_t a_parse_callback, void * a_arg)
 {
     dap_hash_fast_t l_member_op_id={};
     struct callback_parse_member_args l_args = {
         .callback = a_parse_callback,
         .arg = a_arg,
-        .member_to_hash = {}
+        .pass_if_itself = a_pass_if_itself,
+        .roles = a_roles,
     };
     avrs_cluster_t *l_cluster = NULL;
 
@@ -558,34 +720,26 @@ static inline int s_parse_cluster_pkt_get_member_and_check(avrs_ch_t *a_avrs_ch,
     if(l_parse_ret != 0) {
         return l_parse_ret;
     }
-
-    avrs_cluster_member_t * l_member_to =  avrs_cluster_member_request_find(l_cluster,&l_args.member_to_hash );
-    avrs_cluster_member_t * l_member_op =  avrs_cluster_member_request_find(l_cluster, &l_member_op_id);
-    if(!l_member_op){
-        avrs_ch_pkt_send_retcode_unsafe(a_avrs_ch->ch, AVRS_ERROR_MEMBER_NOT_FOUND, "CLUSTER_MEMBER_OP_APPROVE_NOT_FOUND");
-        return -12;
-    }
-
-    if( !l_member_to )
-        l_member_to = l_member_op; // If no MEMBER arg we do everyting with itself
-
     // Now check for permissions
     bool l_is_passed =
-         ( dap_hash_fast_compare(&l_member_op->id, &l_cluster->options.owner_id)        || // If its owner
-         ( a_pass_if_itself && dap_hash_fast_compare(&l_member_op_id, &l_member_to->id) ) || // If permitted to do with itself
-         ( l_member_op->role & a_roles) );                                                   // If role is permitted
+         ( dap_hash_fast_compare(&l_args.member_id, &l_cluster->options.owner_id)        || // If its owner
+         ( l_args.pass_if_itself && dap_hash_fast_compare(&l_args.member_id, &l_args.member_to_id) ) || // If permitted to do with itself
+         ( l_args.member->role & l_args.roles) );                                                   // If role is permitted
 
     if(!l_is_passed){
         avrs_ch_pkt_send_retcode_unsafe(a_avrs_ch->ch, AVRS_ERROR_MEMBER_SECURITY_ISSUE, "CLUSTER_MEMBER_SECUIRTY_ISSUE");
         return -666;
     }
 
+
     if(a_cluster)
         *a_cluster = l_cluster;
-    if(l_member_op)
-        *a_member_op = l_member_op;
-    if(l_member_to)
-        *a_member_to = l_member_to;
+    if(a_member_op)
+        *a_member_op = l_args.member;
+    if(a_member_to)
+        *a_member_to = l_args.member_to;
+    if(a_member_to_id)
+        *a_member_to_id = l_args.member_to_id;
 
     return 0;
 }
@@ -594,42 +748,46 @@ static inline int s_parse_cluster_pkt_get_member_and_check(avrs_ch_t *a_avrs_ch,
  * @brief The callback_parse_content_args struct
  */
 struct callback_parse_content_args{
-    tsd_parse_callback_t callback;
+    tsd_parse_member_content_and_check_callback_t callback;
     void * arg;
     dap_guuid_t content_id;
+    avrs_content_t * content;
 };
 
 /**
  * @brief s_parse_cluster_pkt_get_member_content_route_and_check_callback
  * @param a_avrs_ch
- * @param l_tsd
- * @param l_tsd_offset
- * @param a_pkt
- * @param a_pkt_args_size
- * @param a_guuid
- * @param a_is_guuid
+ * @param a_tsd
+ * @param a_cluster
+ * @param a_member
+ * @param a_member_to
+ * @param a_member_to_id
  * @param a_arg
  * @return
  */
-static int s_parse_cluster_pkt_get_member_content_route_and_check_callback(avrs_ch_t *a_avrs_ch,dap_tsd_t* l_tsd, size_t l_tsd_offset,
-                                                                       avrs_ch_pkt_cluster_t * a_pkt, size_t a_pkt_args_size, dap_guuid_t a_guuid,
-                                                                       bool a_is_guuid, void * a_arg)
+static int s_parse_cluster_pkt_get_member_content_check_callback(avrs_ch_t *a_avrs_ch,dap_tsd_t* a_tsd, avrs_cluster_t * a_cluster, avrs_cluster_member_t * a_member, avrs_cluster_member_t * a_member_to, dap_hash_fast_t * a_member_to_id, void * a_arg)
 {
     assert(a_arg);
     struct callback_parse_content_args * l_args=(struct callback_parse_content_args *) a_arg;
-    switch(l_tsd->type){
+    switch(a_tsd->type){
         case AVRS_CH_PKT_CLUSTER_ARG_CONTENT_ID :
-            if(l_tsd->size != sizeof(dap_guuid_t)){
+            if(a_tsd->size != sizeof(dap_guuid_t)){
                 avrs_ch_pkt_send_retcode_unsafe(a_avrs_ch->ch, AVRS_ERROR_ARG_INCORRECT, "CLUSTER_ID_ARG_WRONG_SIZE");
                 log_it (L_WARNING, "TSD section with content id is wrong size, %zd expected but %u received",
-                        sizeof(dap_guuid_t), l_tsd->size );
+                        sizeof(dap_guuid_t), a_tsd->size );
                 return -13;
             }
-            l_args->content_id = dap_tsd_get_scalar(l_tsd,dap_guuid_t);
+            l_args->content_id = dap_tsd_get_scalar(a_tsd,dap_guuid_t);
+            l_args->content = avrs_cluster_content_find( a_cluster, &l_args->content_id);
+            if(! l_args->content){
+                avrs_ch_pkt_send_retcode_unsafe(a_avrs_ch->ch, AVRS_ERROR_CONTENT_NOT_FOUND, "CLUSTER_CONTENT_NOT_FOUND");
+                return -20;
+            }
+
         break;
         default:
-            return l_args->callback ? l_args->callback(a_avrs_ch, l_tsd, l_tsd_offset, a_pkt,
-                                                       a_pkt_args_size, a_guuid, a_is_guuid, a_arg)
+            return l_args->callback ? l_args->callback(a_avrs_ch,a_tsd, a_cluster, a_member, a_member_to,a_member_to_id,
+                                                       l_args->content, l_args->content_id,l_args->arg)
                                      : 1; // Code of unknown TSD type
     }
     return 0;
@@ -652,7 +810,7 @@ static int s_parse_cluster_pkt_get_member_content_route_and_check_callback(avrs_
 static inline int s_parse_cluster_pkt_get_member_content_check(avrs_ch_t *a_avrs_ch, avrs_cluster_t ** a_cluster, avrs_cluster_member_t **a_member_op, avrs_content_t **a_content,avrs_role_t a_roles,
                                                                bool a_pass_if_itself,
                                                            avrs_ch_pkt_cluster_t * a_pkt, size_t a_pkt_args_size,
-                                                                    tsd_parse_callback_t a_parse_callback, void * a_arg)
+                                                                    tsd_parse_member_content_and_check_callback_t a_parse_callback, void * a_arg)
 {
     struct callback_parse_content_args l_args={
         .callback = a_parse_callback,
@@ -660,25 +818,21 @@ static inline int s_parse_cluster_pkt_get_member_content_check(avrs_ch_t *a_avrs
     };
     avrs_cluster_t *l_cluster = NULL;
     avrs_cluster_member_t *l_member_op = NULL;
-    int l_parse_ret =  s_parse_cluster_pkt_get_member_and_check(a_avrs_ch,&l_cluster, &l_member_op, NULL, a_roles, a_pass_if_itself,
+    int l_parse_ret =  s_parse_cluster_pkt_get_member_and_check(a_avrs_ch,&l_cluster, &l_member_op, NULL,NULL, a_roles, a_pass_if_itself,
                                                                 a_pkt, a_pkt_args_size,
-                                                                s_parse_cluster_pkt_get_member_content_route_and_check_callback, &l_args);
+                                                                s_parse_cluster_pkt_get_member_content_check_callback, &l_args);
     if(l_parse_ret != 0) {
         return l_parse_ret;
     }
     assert(l_cluster);
     assert(l_member_op);
 
-    avrs_content_t * l_content = avrs_cluster_content_find( l_cluster, &l_args.content_id);
+    avrs_content_t * l_content = l_args.content;
 
     if( a_cluster ) *a_cluster = l_cluster;
     if( a_member_op ) *a_member_op = l_member_op;
     if( a_content ) *a_content = l_content;
 
-    if(! l_content){
-        avrs_ch_pkt_send_retcode_unsafe(a_avrs_ch->ch, AVRS_ERROR_CONTENT_NOT_FOUND, "CLUSTER_CONTENT_NOT_FOUND");
-        return -20;
-    }
 
     return 0;
 }

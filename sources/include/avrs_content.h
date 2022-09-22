@@ -43,14 +43,14 @@ typedef uint8_t avrs_content_state_packed_t;
 typedef struct avrs_content_session
 {
     dap_hash_fast_t session_id;
-    uint32_t content_id;
+    uint32_t content_session_id;
     avrs_session_t * session;
     UT_hash_handle hh;
 } avrs_content_session_t;
 
 typedef struct avrs_content
 {
-    dap_guuid_t id; // Unique ID
+    dap_guuid_t guuid; // Unique ID
     pthread_rwlock_t rwlock;
     avrs_cluster_t * cluster; // Cluster wich content belongs to
     dap_hash_fast_t owner_hash;
@@ -142,3 +142,5 @@ int avrs_content_pipeline_connect(avrs_content_t * a_content, const char * a_gst
 
 int avrs_content_flow_in_set_caps(avrs_content_t * a_content, uint8_t a_flow_id, const char * a_flow_caps );
 char* avrs_content_flow_out_get_caps(avrs_content_t * a_content, uint8_t a_flow_id );
+
+int avrs_content_add_session_out(avrs_content_t * a_content,uint32_t a_content_session_id, avrs_session_t * a_session);

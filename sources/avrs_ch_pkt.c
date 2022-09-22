@@ -27,6 +27,7 @@
 #include <dap_common.h>
 #include <dap_stream_ch_pkt.h>
 #include <dap_stream_worker.h>
+#include "avrs.h"
 #include "avrs_ch_pkt.h"
 #include "dap_events_socket.h"
 
@@ -45,6 +46,9 @@ int avrs_ch_pkt_send_retcode_unsafe(dap_stream_ch_t * a_ch, int a_code, const ch
     avrs_ch_pkt_retcode_t * l_err = DAP_NEW_STACK_SIZE(avrs_ch_pkt_retcode_t, sizeof(avrs_ch_pkt_retcode_t)+l_text_size);
     l_err->code = a_code;
     memcpy(l_err->text, a_text, l_text_size);
+    if (l_err->code != AVRS_SUCCESS)
+        log_it(L_WARNING,"Reply with error %s (%d) ", a_text, a_code);
+
     if (dap_stream_ch_pkt_write_unsafe(a_ch,'r',l_err,sizeof(avrs_ch_pkt_retcode_t)+l_text_size) == sizeof(avrs_ch_pkt_retcode_t)+l_text_size)
         return 0;
     else

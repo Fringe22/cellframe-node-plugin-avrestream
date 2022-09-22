@@ -31,7 +31,8 @@
 #define AVRS_CH_PKT_CLUSTER_TYPE_DESTROY                  0x02
 #define AVRS_CH_PKT_CLUSTER_TYPE_CHANGE                   0x03
 #define AVRS_CH_PKT_CLUSTER_TYPE_INFO                     0x04
-#define AVRS_CH_PKT_CLUSTER_TYPE_LIST                     0x05
+#define AVRS_CH_PKT_CLUSTER_TYPE_LIST_REQUEST             0x05
+#define AVRS_CH_PKT_CLUSTER_TYPE_LIST_RESPONSE            0x06
 
 #define AVRS_CH_PKT_CLUSTER_TYPE_MEMBER_REQUEST_ADD       0x10
 #define AVRS_CH_PKT_CLUSTER_TYPE_MEMBER_REQUEST_DEL       0x11
@@ -42,6 +43,8 @@
 #define AVRS_CH_PKT_CLUSTER_TYPE_CONTENT_ADD              0x20
 #define AVRS_CH_PKT_CLUSTER_TYPE_CONTENT_UPDATE           0x21
 #define AVRS_CH_PKT_CLUSTER_TYPE_CONTENT_DEL              0x22
+#define AVRS_CH_PKT_CLUSTER_TYPE_CONTENT_LIST_REQUEST     0x23
+#define AVRS_CH_PKT_CLUSTER_TYPE_CONTENT_LIST_RESPONSE    0x24
 
 #define AVRS_CH_PKT_CLUSTER_TYPE_BALANCE_REQUEST          0x30
 #define AVRS_CH_PKT_CLUSTER_TYPE_BALANCE_RESPONSE         0x31
@@ -116,6 +119,7 @@ typedef struct avrs_ch_pkt_cluster{
 #define AVRS_CH_PKT_SESSION_ARG_CLUSTER_ID           0x0011
 #define AVRS_CH_PKT_SESSION_ARG_CONTENT_UUID         0x0020
 #define AVRS_CH_PKT_SESSION_ARG_CONTENT_ID           0x0021
+#define AVRS_CH_PKT_SESSION_ARG_CONTENT_FLAGS        0x0022
 
 // Session control packet
 typedef struct avrs_ch_pkt_session{

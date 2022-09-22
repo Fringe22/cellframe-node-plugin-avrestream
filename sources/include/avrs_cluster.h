@@ -38,7 +38,7 @@ typedef struct avrs_cluster avrs_cluster_t;
 typedef struct avrs_cluster_member_addr{
     dap_chain_net_id_t net_id;
     dap_chain_node_addr_t node_addr;
-} avrs_cluster_member_addr_t; // Member ID
+} DAP_ALIGN_PACKED avrs_cluster_member_addr_t; // Member ID
 
 typedef struct avrs_cluster_member
 {
@@ -47,8 +47,22 @@ typedef struct avrs_cluster_member
     avrs_cluster_member_addr_t addr; // Member addr
     avrs_role_t role;
 
+    struct {
+        char * name;
+        char * name_display;
+        char * name_second;
+        char * surname;
+        char * patronim;
+        char * title;
+        char * status;
+        byte_t * avatar;
+    } info;
+
     UT_hash_handle hh;
 } avrs_cluster_member_t;
+
+#define AVRS_CLUSTER_MEMBER_AVATAR_SIZE_MAX 1024*100
+#define AVRS_CLUSTER_MEMBER_INFO_STRING_SIZE_MAX 64
 
 typedef struct avrs_cluster_member_hh
 {
@@ -111,3 +125,8 @@ void avrs_cluster_member_request_remove(avrs_cluster_t * a_cluster, avrs_cluster
 int avrs_cluster_content_add(avrs_cluster_t * a_cluster,avrs_content_t * a_content);
 int avrs_cluster_content_remove(avrs_content_t * a_content);
 avrs_content_t * avrs_cluster_content_find(avrs_cluster_t * a_cluster,dap_guuid_t * a_guiid);
+
+// Return serialized in TSD sections list of all the clusters
+size_t avrs_cluster_all_serialize_tsd(void ** a_data, size_t * a_data_size);
+// Return serialized in TSD sections list of all content in the cluster
+size_t avrs_cluster_content_all_serialize_tsd(avrs_cluster_t * a_cluster, void ** a_data, size_t * a_data_size);

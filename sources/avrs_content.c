@@ -635,7 +635,7 @@ static void s_app_sink_callback_queue_ptr_iter(dap_worker_t * a_worker,void * a_
         assert(l_session);
         dap_stream_ch_uuid_t l_avrs_ch_uuid = l_session->ch_uuid;
         dap_events_socket_t * l_es_input = DAP_STREAM_WORKER(a_worker)->queue_ch_io_input[l_session->ch_worker_id] ;
-        avrs_ch_pkt_send_content_inter(l_es_input, l_avrs_ch_uuid, l_args->flow_id, l_content_session->content_id,
+        avrs_ch_pkt_send_content_inter(l_es_input, l_avrs_ch_uuid, l_args->flow_id, l_content_session->content_session_id,
                                        l_args->data, l_args->data_size);
         // We break iterations by parts to not to overload the worker a lot
         dap_worker_exec_callback_on(a_worker,s_app_sink_callback_queue_ptr_iter, l_args );
@@ -681,7 +681,7 @@ int avrs_content_data_push_for_everyone_unsafe( avrs_content_t * a_content, uint
         assert(l_session);
         dap_stream_ch_uuid_t l_avrs_ch_uuid = l_session->ch_uuid;
         dap_events_socket_t * l_es_input = DAP_STREAM_WORKER(l_worker)->queue_ch_io_input[l_session->ch_worker_id] ;
-        avrs_ch_pkt_send_content_inter(l_es_input, l_avrs_ch_uuid, a_flow_id, l_content_session->content_id, a_data, a_data_size);
+        avrs_ch_pkt_send_content_inter(l_es_input, l_avrs_ch_uuid, a_flow_id, l_content_session->content_session_id, a_data, a_data_size);
     }
 
     return 0;
@@ -712,6 +712,40 @@ int avrs_content_data_push_pipeline( avrs_content_t * a_content, uint8_t a_flow_
         if( l_ret != GST_FLOW_OK)
             return l_ret;
     }
+    return 0;
+}
+
+/**
+ * @brief Add session to the session out list for the target content
+ * @param a_content
+ * @param a_content_session_id
+ * @param a_session
+ * @return 0 if success, error code if not
+ */
+int avrs_content_add_session_out(avrs_content_t * a_content,uint32_t a_content_session_id, avrs_session_t * a_session)
+{
+    assert(a_content);
+    assert(a_session);
+    avrs_content_session_t * l_content_session = NULL;
+
+    // Check if its already present
+    pthread_rwlock_rdlock( &a_content->rwlock);
+    HASH_FIND(hh, a_content->sessions_out, &a_session->id, sizeof(a_session->id), l_content_session );
+    if(! l_content_session ){
+        return -1;
+    }
+
+    //Create the new one record for table
+    l_content_session = DAP_NEW_Z(avrs_content_session_t);
+    l_content_session->content_session_id = a_content_session_id;
+    l_content_session->session = a_session;
+    memcpy(&l_content_session->session_id,&a_session->id, sizeof(a_session->id));
+
+    // Add to the sessions out table. Caution! Blocking call!
+    pthread_rwlock_wrlock( &a_content->rwlock);
+    HASH_ADD(hh, a_content->sessions_out, session_id, sizeof(l_content_session->session_id), l_content_session);
+    pthread_rwlock_unlock( &a_content->rwlock);
+
     return 0;
 }
 

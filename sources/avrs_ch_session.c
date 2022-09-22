@@ -43,6 +43,7 @@ struct content_req
 {
     avrs_cluster_t * cluster;
     avrs_content_t * content;
+    uint32_t session_content_flags;
 };
 
 
@@ -124,7 +125,19 @@ void avrs_ch_pkt_in_session(avrs_ch_t * a_avrs_ch,avrs_ch_pkt_session_t * a_pkt,
             }
             avrs_content_t * l_content = l_content_req.content;
             assert(l_content);
-            size_t l_content_id = l_session->content_size;
+            uint32_t l_content_session_id = l_session->content_size;
+
+            // If its for streaming out to the remote client we add this session to the streaming list
+            if( l_content_req.session_content_flags & AVRS_SESSION_CONTENT_FLAG_STREAMING_OUT){
+                int l_retval;
+                // Caution! It could be blocking call. TODO replace with async version of this function
+                if(l_retval = avrs_content_add_session_out( l_content,l_content_session_id, l_session), l_retval != 0){
+                    log_it(L_WARNING, "Can't add content to the session, code %d", l_retval);
+                    break;
+                }
+            }
+
+            // If success we add content to the session's content list
             l_session->content[l_session->content_size].content = l_content;
             l_session->content_size++;
             if ( l_session->content_size_max == l_session->content_size){
@@ -135,7 +148,7 @@ void avrs_ch_pkt_in_session(avrs_ch_t * a_avrs_ch,avrs_ch_pkt_session_t * a_pkt,
             }
             char l_content_id_str[32];
             l_content_id_str[0] = '\0';
-            snprintf(l_content_id_str,sizeof(l_content_id_str),"%zd",l_content_id);
+            snprintf(l_content_id_str,sizeof(l_content_id_str),"%u",l_content_session_id);
             avrs_ch_pkt_send_retcode_unsafe(a_avrs_ch->ch, AVRS_SUCCESS , l_content_id_str);
 
         } break;
@@ -221,7 +234,15 @@ static int s_parse_callback_content_add(avrs_ch_t *a_avrs_ch,dap_tsd_t* l_tsd, s
             }
 
         break;
-
+        case AVRS_CH_PKT_SESSION_ARG_CONTENT_FLAGS:
+            if(l_tsd->size != sizeof(l_content_req->session_content_flags) ){
+                log_it(L_WARNING, "Wrong size, expecting %zd but got %u",sizeof(l_content_req->session_content_flags),
+                       l_tsd->size);
+                avrs_ch_pkt_send_retcode_unsafe(a_avrs_ch->ch, AVRS_ERROR_ARG_INCORRECT , "TSD_SIZE_WRONG");
+                return -4;
+            }
+            l_content_req->session_content_flags = dap_tsd_get_scalar(l_tsd, typeof(l_content_req->session_content_flags));
+        break;
         default: return 1; // Code of unknown TSD type
     }
     return 0;

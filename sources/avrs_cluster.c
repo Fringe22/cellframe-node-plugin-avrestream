@@ -36,6 +36,7 @@
 #include <dap_time.h>
 
 #include "avrs.h"
+#include "avrs_ch_pkt.h"
 #include "avrs_session.h"
 #include "avrs_content.h"
 #include "avrs_cluster.h"
@@ -56,6 +57,8 @@ pthread_rwlock_t s_clusters_rwlock = PTHREAD_RWLOCK_INITIALIZER;
 static avrs_cluster_t * s_new();
 static int s_add(avrs_cluster_t * a_cluster);
 static inline int s_member_add(avrs_cluster_t * a_cluster, avrs_cluster_member_t * a_hh,  avrs_cluster_member_t* a_member);
+
+
 
 /**
  * @brief avrs_cluster_new
@@ -204,6 +207,24 @@ void avrs_cluster_member_delete(avrs_cluster_member_t * a_member)
     HASH_DELETE(hh, a_member->cluster->members, a_member);
     pthread_rwlock_unlock(&a_member->cluster->rwlock);
 
+    if (a_member->info.avatar)
+        DAP_DELETE(a_member->info.avatar);
+
+    if (a_member->info.name)
+        DAP_DELETE(a_member->info.name);
+    if (a_member->info.name_display)
+        DAP_DELETE(a_member->info.name_display);
+    if (a_member->info.name_second)
+        DAP_DELETE(a_member->info.name_second);
+    if (a_member->info.surname)
+        DAP_DELETE(a_member->info.surname);
+    if (a_member->info.patronim)
+        DAP_DELETE(a_member->info.patronim);
+    if (a_member->info.title)
+        DAP_DELETE(a_member->info.title);
+    if (a_member->info.status)
+        DAP_DELETE(a_member->info.status);
+
     DAP_DELETE(a_member);
     // TODO disconnect member when remove and send updates to other cluster members
     // to let them to do the same
@@ -259,12 +280,12 @@ void avrs_cluster_member_request_remove(avrs_cluster_t * a_cluster, avrs_cluster
  */
 int avrs_cluster_content_add(avrs_cluster_t * a_cluster,avrs_content_t * a_content)
 {
-    if ( ! avrs_cluster_content_find (a_content->cluster, &a_content->id) )
+    if ( ! avrs_cluster_content_find (a_content->cluster, &a_content->guuid) )
         return -1;
 
     pthread_rwlock_wrlock(&a_content->rwlock);
     pthread_rwlock_wrlock(&a_cluster->rwlock);
-    HASH_ADD(hh, PVT(a_cluster)->contents, id, sizeof(a_content->id), a_content);
+    HASH_ADD(hh, PVT(a_cluster)->contents, guuid, sizeof(a_content->guuid), a_content);
     pthread_rwlock_unlock(&a_cluster->rwlock);
     a_content->cluster = a_cluster;
     pthread_rwlock_unlock(&a_content->rwlock);
@@ -287,7 +308,7 @@ int avrs_cluster_content_remove(avrs_content_t * a_content)
     }
 
     pthread_rwlock_unlock(&a_content->rwlock);
-    if ( ! avrs_cluster_content_find (a_content->cluster, &a_content->id) ){
+    if ( ! avrs_cluster_content_find (a_content->cluster, &a_content->guuid) ){
         l_ret = -2;
         goto lb_ret;
     }
@@ -315,3 +336,73 @@ avrs_content_t * avrs_cluster_content_find(avrs_cluster_t * a_cluster,dap_guuid_
     return l_ret;
 }
 
+/**
+ * @brief avrs_cluster_all_serialize_tsd
+ * @param a_data
+ * @param a_data_size
+ * @return Number of serialized clusters
+ */
+size_t avrs_cluster_all_serialize_tsd(void ** a_data, size_t * a_data_size)
+{
+    assert(a_data);
+    assert(a_data_size);
+    size_t l_clusters_count = 0, l_offset = 0;
+    avrs_cluster_t * l_cluster , * l_tmp;
+
+    pthread_rwlock_rdlock(&s_clusters_rwlock);
+    HASH_ITER(hh, s_clusters, l_cluster, l_tmp){
+        // Calc new tsd section size
+        size_t l_tsd_size = sizeof(dap_tsd_t) + sizeof (dap_guuid_t);
+
+        // Realloc output data and check for OOEM
+        a_data = DAP_REALLOC(*a_data, *a_data_size + l_tsd_size);
+        if( !a_data){
+            log_it(L_CRITICAL, "Out of memory, stopped with cluster list forming on position %zd", l_clusters_count);
+            return l_clusters_count;
+        }
+        // Fill new data chunk with values
+        dap_tsd_t * l_tsd = (dap_tsd_t*) ((byte_t*)(*a_data) + l_offset);
+        l_tsd->type = AVRS_CH_PKT_CLUSTER_ARG_ID;
+        memcpy(l_tsd->data, &l_cluster->guuid, sizeof(l_cluster->guuid) );
+        // Move data set and over the iteration
+        l_offset += l_tsd_size;
+    }
+    pthread_rwlock_unlock(&s_clusters_rwlock);
+    return l_clusters_count;
+}
+
+/**
+ * @brief avrs_cluster_content_all_serialize_tsd
+ * @param a_cluster
+ * @param a_data
+ * @param a_data_size
+ * @return
+ */
+size_t avrs_cluster_content_all_serialize_tsd(avrs_cluster_t * a_cluster, void ** a_data, size_t * a_data_size)
+{
+    assert(a_data);
+    assert(a_data_size);
+    size_t l_clusters_count = 0, l_offset = 0;
+    avrs_content_t * l_content , * l_tmp;
+
+    pthread_rwlock_rdlock(&a_cluster->rwlock);
+    HASH_ITER(hh, PVT(a_cluster)->contents , l_content, l_tmp){
+        // Calc new tsd section size
+        size_t l_tsd_size = sizeof(dap_tsd_t) + sizeof (dap_guuid_t);
+
+        // Realloc output data and check for OOEM
+        a_data = DAP_REALLOC(*a_data, *a_data_size + l_tsd_size);
+        if( !a_data){
+            log_it(L_CRITICAL, "Out of memory, stopped with cluster list forming on position %zd", l_clusters_count);
+            return l_clusters_count;
+        }
+        // Fill new data chunk with values
+        dap_tsd_t * l_tsd = (dap_tsd_t*) ((byte_t*)(*a_data) + l_offset);
+        l_tsd->type = AVRS_CH_PKT_CLUSTER_ARG_CONTENT_ID;
+        memcpy(l_tsd->data, &l_content->guuid, sizeof(l_content->guuid ) );
+        // Move data set and over the iteration
+        l_offset += l_tsd_size;
+    }
+    pthread_rwlock_unlock(&a_cluster->rwlock);
+    return l_clusters_count;
+}
