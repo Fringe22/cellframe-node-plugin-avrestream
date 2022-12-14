@@ -31,6 +31,7 @@
 #include <stdint.h>
 #include "avrs.h"
 #include "avrs_ch.h"
+#include "avrs_content.h"
 
 typedef struct avrs_content avrs_content_t;
 typedef struct avrs_cluster avrs_cluster_t;
@@ -41,7 +42,8 @@ typedef struct avrs_session_content{
     avrs_content_state_t state;
     uint32_t flags;
 } avrs_session_content_t;
-#define AVRS_SESSION_CONTENT_FLAG_STREAMING_OUT  0x00000001
+
+#define AVRS_SESSION_CONTENT_FLAG_STREAMING_OUT 0x00000001
 #define AVRS_SESSION_CONTENT_FLAG_STREAMING_IN  0x00000002
 
 typedef struct avrs_session{

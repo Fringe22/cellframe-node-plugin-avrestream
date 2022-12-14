@@ -22,7 +22,6 @@
 */
 #include <pthread.h>
 #include <stdint.h>
-#include <sys/_pthread/_pthread_rwlock_t.h>
 #include <uthash.h>
 
 #include <dap_common.h>

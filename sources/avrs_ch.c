@@ -21,10 +21,10 @@
  along with any AVReStream based project.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-#include <dap_common.h>
-#include <dap_strfuncs.h>
-#include <dap_list.h>
-#include <dap_stream_ch_proc.h>
+#include "dap_common.h"
+#include "dap_strfuncs.h"
+#include "dap_list.h"
+#include "dap_stream_ch_proc.h"
 
 #include "avrs.h"
 #include "avrs_cluster.h"
@@ -49,7 +49,8 @@ typedef struct avrs_ch_pvt{
 } avrs_ch_pvt_t;
 
 // Content callbacks
-static avrs_ch_pkt_content_callback_t * s_pkt_in_content_callbacks = NULL;
+#define     DAP_AVRS$SZ_MAXCONTENT_CB   256
+static avrs_ch_pkt_content_callback_t s_pkt_in_content_callbacks[DAP_AVRS$SZ_MAXCONTENT_CB];
 static size_t s_pkt_in_content_callbacks_size = 0;
 
 
@@ -68,16 +69,16 @@ static inline void s_pkt_in_retcode(avrs_ch_t * a_avrs_ch, int32_t a_code, const
  * @brief avrs_ch_init
  * @return
  */
-int avrs_ch_init()
+int avrs_ch_init(void)
 {
-    dap_stream_ch_proc_add('A',s_ch_callback_new,s_ch_callback_delete,s_ch_callback_pkt_in,NULL);
+    dap_stream_ch_proc_add('A', s_ch_callback_new, s_ch_callback_delete, s_ch_callback_pkt_in, NULL);
     return 0;
 }
 
 /**
  * @brief avrs_ch_deinit
  */
-void avrs_ch_deinit()
+void avrs_ch_deinit(void)
 {
 
 }
@@ -86,15 +87,17 @@ void avrs_ch_deinit()
  * @brief avrs_ch_pkt_in_content_add_callback
  * @param a_callback
  */
-void avrs_ch_pkt_in_content_add_callback(avrs_ch_pkt_content_callback_t a_callback)
+int avrs_ch_pkt_in_content_add_callback(avrs_ch_pkt_content_callback_t a_callback)
 {
-    s_pkt_in_content_callbacks_size++;
-    if (s_pkt_in_content_callbacks)
-        s_pkt_in_content_callbacks = DAP_REALLOC(s_pkt_in_content_callbacks, s_pkt_in_content_callbacks_size * sizeof(avrs_ch_pkt_content_callback_t));
-    else
-        s_pkt_in_content_callbacks = DAP_NEW_SIZE(avrs_ch_pkt_content_callback_t, s_pkt_in_content_callbacks_size * sizeof(avrs_ch_pkt_content_callback_t));
+    if ( !(s_pkt_in_content_callbacks_size < DAP_AVRS$SZ_MAXCONTENT_CB) )
+        return  log_it(L_ERROR, "Table of content call back is full (%d entries), cb:%p cannot be added", s_pkt_in_content_callbacks_size, a_callback),
+                -ENOMEM;
 
-    s_pkt_in_content_callbacks[s_pkt_in_content_callbacks_size-1] = a_callback;
+    debug_if(g_avrs_debug_more, L_DEBUG, "Added content call back:%p, index #%zd", a_callback, s_pkt_in_content_callbacks_size);
+
+    s_pkt_in_content_callbacks[s_pkt_in_content_callbacks_size++] = a_callback;
+
+    return  0;
 }
 
 
@@ -107,8 +110,15 @@ void avrs_ch_pkt_in_content_add_callback(avrs_ch_pkt_content_callback_t a_callba
  */
 static void s_ch_callback_new(dap_stream_ch_t * a_ch, void * a_arg)
 {
-    avrs_ch_t * l_avrs_ch = DAP_NEW_Z_SIZE(avrs_ch_t,sizeof(avrs_ch_t) + sizeof(avrs_ch_pvt_t));
+    avrs_ch_t * l_avrs_ch = DAP_NEW_Z_SIZE(avrs_ch_t, sizeof(avrs_ch_t) + sizeof(avrs_ch_pvt_t));
+
+    assert(l_avrs_ch);
+    debug_if(g_avrs_debug_more, L_DEBUG, "[stm_ch:%p] avrs_ch:%p --- is allocated", a_ch, l_avrs_ch);
+
     avrs_ch_pvt_t * l_avrs_ch_pvt = PVT(l_avrs_ch);
+
+    debug_if(g_avrs_debug_more, L_DEBUG, "[stm_ch:%p, avrs_ch:%p] avrs_ch_pvt:%p", a_ch, l_avrs_ch, l_avrs_ch_pvt);
+
     a_ch->internal = l_avrs_ch;
 }
 
@@ -121,6 +131,9 @@ static void s_ch_callback_delete(dap_stream_ch_t * a_ch, void * a_arg)
 {
     avrs_ch_t * l_avrs_ch = AVRS_CH(a_ch);
     avrs_ch_pvt_t * l_avrs_ch_pvt = PVT(l_avrs_ch);
+
+    debug_if(g_avrs_debug_more, L_DEBUG, "[stm_ch:%p, avrs_ch:%p] avrs_ch_pvt:%p --- deallocated", a_ch, l_avrs_ch, l_avrs_ch_pvt);
+    DAP_FREE(l_avrs_ch);
 }
 
 /**

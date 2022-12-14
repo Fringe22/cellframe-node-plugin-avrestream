@@ -21,8 +21,8 @@
  along with any AVReStream based project.  If not, see <http://www.gnu.org/licenses/>.
 */
 #include <stdio.h>
-#include <dap_common.h>
-#include <dap_config.h>
+#include "dap_common.h"
+#include "dap_config.h"
 
 #include "avrs_content.h"
 #include "avrs_ch.h"
@@ -31,21 +31,34 @@
 
 #define LOG_TAG "avrestream"
 
+#ifdef  DAP_SYS_DEBUG
+    #ifndef DAP_VERSION
+        #define DAP_VERSION 0.9-15
+    #endif
+#endif
+
+
 int plugin_init(dap_config_t * a_plugin_config, char ** a_error_str)
 {
+    log_it(L_DEBUG, "AVReStream Plugin version %s --- loading ...", DAP_VERSION );
+
     avrs_content_init();
     avrs_ch_init();
     avrs_srv_init();
     avrs_cli_init();
+
     log_it(L_NOTICE, "AVReStream Plugin version %s loaded", DAP_VERSION );
     return 0;
 }
 
 void plugin_deinit()
 {
+    log_it(L_DEBUG, "AVReStream Plugin version %s --- cleanuping ...", DAP_VERSION );
+
     avrs_cli_deinit();
     avrs_srv_deinit();
     avrs_ch_deinit();
     avrs_content_deinit();
+
     log_it(L_NOTICE, "AVReStream Plugin unloaded");
 }

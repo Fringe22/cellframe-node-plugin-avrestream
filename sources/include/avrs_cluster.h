@@ -26,7 +26,7 @@
 #include <dap_hash.h>
 #include <dap_list.h>
 #include <stdint.h>
-#include <sys/_pthread/_pthread_rwlock_t.h>
+#include <pthread.h>
 #include "uthash.h"
 
 #include "dap_guiid.h"

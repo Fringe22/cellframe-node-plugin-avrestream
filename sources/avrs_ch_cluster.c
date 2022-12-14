@@ -20,10 +20,12 @@
  You should have received a copy of the GNU General Public License
  along with any AVReStream based project.  If not, see <http://www.gnu.org/licenses/>.
 */
-#include <dap_common.h>
-#include <dap_uuid.h>
-#include <dap_tsd.h>
 #include <stdio.h>
+
+#include "dap_common.h"
+#include "dap_uuid.h"
+#include "dap_tsd.h"
+
 #include "avrs.h"
 #include "avrs_ch_pkt.h"
 #include "avrs_cluster.h"

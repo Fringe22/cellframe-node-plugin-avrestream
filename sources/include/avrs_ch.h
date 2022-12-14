@@ -40,9 +40,9 @@ typedef struct avrs_session_content avrs_session_content_t;
 typedef int (*avrs_ch_pkt_content_callback_t)(avrs_ch_t *a_avrs_ch, avrs_session_content_t * a_content_session,
                                               avrs_ch_pkt_content_t * a_pkt, size_t a_pkt_data_size );
 
-int avrs_ch_init();
-void avrs_ch_deinit();
+int avrs_ch_init(void);
+void avrs_ch_deinit(void);
 
 bool avrs_ch_tsd_sign_pkt_verify(avrs_ch_t * a_avrs_ch, dap_tsd_t * a_tsd_sign, size_t a_tsd_offset, const void * a_pkt, size_t a_pkt_hdr_size, size_t a_pkt_args_size);
 
-void avrs_ch_pkt_in_content_add_callback(avrs_ch_pkt_content_callback_t a_callback);
+int avrs_ch_pkt_in_content_add_callback(avrs_ch_pkt_content_callback_t a_callback);

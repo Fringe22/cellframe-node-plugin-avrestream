@@ -67,4 +67,4 @@ typedef uint16_t avrs_role_t;
 
 #define AVRS_ERROR                           0xffffffff
 
-extern bool g_avrs_debug_more;
+extern int g_avrs_debug_more;
