@@ -25,7 +25,7 @@
 #include <uthash.h>
 
 #include <dap_common.h>
-#include <dap_guiid.h>
+//#include <dap_guiid.h>
 #include <dap_list.h>
 #include <dap_chain_common.h>
 #include <dap_hash.h>
@@ -86,15 +86,18 @@ avrs_cluster_t *avrs_cluster_new_from(dap_guuid_t a_guuid, avrs_cluster_options_
     pthread_rwlock_wrlock(&s_clusters_rwlock);
     HASH_ADD_KEYPTR(hh, s_clusters, &l_ret->guuid, sizeof(l_ret->guuid), l_ret);
     pthread_rwlock_unlock(&s_clusters_rwlock);
+
     return l_ret;
 }
 
 avrs_cluster_t *avrs_cluster_find(dap_guuid_t a_cluster_id)
 {
     avrs_cluster_t * l_ret = NULL;
+
     pthread_rwlock_rdlock(&s_clusters_rwlock);
     HASH_FIND_PTR(s_clusters,&a_cluster_id, l_ret);
     pthread_rwlock_unlock(&s_clusters_rwlock);
+
     return l_ret;
 }
 
@@ -155,7 +158,8 @@ void avrs_cluster_delete(avrs_cluster_t * a_cluster)
 static inline int s_member_add(avrs_cluster_t * a_cluster, avrs_cluster_member_t * a_hh,  avrs_cluster_member_t* a_member)
 {
     avrs_cluster_member_t * l_check = NULL;
-    pthread_rwlock_rdlock(&a_cluster->rwlock);
+
+    pthread_rwlock_wrlock(&a_cluster->rwlock);
     HASH_FIND(hh,a_hh,&a_member->id, sizeof(a_member->id), l_check);
     if(l_check){
         char l_member_id_str[DAP_HASH_FAST_SIZE*2+3];
@@ -165,11 +169,12 @@ static inline int s_member_add(avrs_cluster_t * a_cluster, avrs_cluster_member_t
         pthread_rwlock_unlock(&a_cluster->rwlock);
         return -1;
     }
-    pthread_rwlock_unlock(&a_cluster->rwlock);
-    pthread_rwlock_wrlock(&a_cluster->rwlock);
+
+
     a_member->cluster = a_cluster;
     HASH_ADD(hh, a_hh, id, sizeof(a_member->id), a_member);
     pthread_rwlock_unlock(&a_cluster->rwlock);
+
     return 0;
 }
 
@@ -238,9 +243,11 @@ void avrs_cluster_member_delete(avrs_cluster_member_t * a_member)
 avrs_cluster_member_t* avrs_cluster_member_find(avrs_cluster_t * a_cluster, dap_hash_fast_t * a_member_id)
 {
     avrs_cluster_member_t * l_member = NULL;
+
     pthread_rwlock_rdlock(&a_cluster->rwlock);
     HASH_FIND(hh,a_cluster->members,a_member_id, sizeof(*a_member_id), l_member);
     pthread_rwlock_unlock(&a_cluster->rwlock);
+
     return l_member;
 }
 
@@ -253,9 +260,11 @@ avrs_cluster_member_t* avrs_cluster_member_find(avrs_cluster_t * a_cluster, dap_
 avrs_cluster_member_t* avrs_cluster_member_request_find(avrs_cluster_t * a_cluster, dap_hash_fast_t * a_member_id)
 {
     avrs_cluster_member_t * l_member = NULL;
+
     pthread_rwlock_rdlock(&a_cluster->rwlock);
     HASH_FIND(hh,a_cluster->member_requests,a_member_id, sizeof(*a_member_id), l_member);
     pthread_rwlock_unlock(&a_cluster->rwlock);
+
     return l_member;
 }
 
@@ -284,10 +293,13 @@ int avrs_cluster_content_add(avrs_cluster_t * a_cluster,avrs_content_t * a_conte
 
     pthread_rwlock_wrlock(&a_content->rwlock);
     pthread_rwlock_wrlock(&a_cluster->rwlock);
+
     HASH_ADD(hh, PVT(a_cluster)->contents, guuid, sizeof(a_content->guuid), a_content);
-    pthread_rwlock_unlock(&a_cluster->rwlock);
     a_content->cluster = a_cluster;
+
+    pthread_rwlock_unlock(&a_cluster->rwlock);
     pthread_rwlock_unlock(&a_content->rwlock);
+
     return 0;
 }
 
@@ -316,6 +328,7 @@ int avrs_cluster_content_remove(avrs_content_t * a_content)
     HASH_DELETE(hh, PVT(a_content->cluster)->contents, a_content );
     pthread_rwlock_unlock(&a_content->cluster->rwlock);
     a_content->cluster = NULL;
+
 lb_ret:
     pthread_rwlock_unlock(&a_content->rwlock);
     return l_ret;
@@ -329,9 +342,11 @@ lb_ret:
 avrs_content_t * avrs_cluster_content_find(avrs_cluster_t * a_cluster,dap_guuid_t * a_content_id)
 {
     avrs_content_t * l_ret = NULL;
+
     pthread_rwlock_rdlock(&a_cluster->rwlock);
     HASH_FIND(hh, PVT(a_cluster)->contents, a_content_id, sizeof(*a_content_id), l_ret );
     pthread_rwlock_unlock(&a_cluster->rwlock);
+
     return l_ret;
 }
 

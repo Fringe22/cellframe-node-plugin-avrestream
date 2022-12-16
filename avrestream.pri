@@ -1,5 +1,8 @@
-QMAKE_CFLAGS_DEBUG  += -DDAP_DEBUG -DDAP_SYS_DEBUG
+QMAKE_CFLAGS_DEBUG  += -DDAP_DEBUG
 QMAKE_CFLAGS        += -std=gnu11
+
+
+
 
 unix {
     ##include($$PWD/cellframe-sdk/dap-sdk/core/src/unix/unix.pri)
@@ -48,11 +51,16 @@ win32 {
     QMAKE_CFLAGS_DEBUG += -Wall -ggdb -g3
 }
 
+
+SDK_ROOT    = $$PWD/../cellframe-node/cellframe-sdk/
+SDK_PVT     = $$PWD/cellframe-sdk/
+
 # 3rd party
-SDK_ROOT    = $$PWD/../cellframe-node//cellframe-sdk/
 HEADERS     += $$SDK_ROOT/3rdparty/uthash/src/utlist.h \
            $$SDK_ROOT/3rdparty/uthash/src/uthash.h
 
+
+LIBS    += -lgstapp-1.0 -lgstbase-1.0 -lgstreamer-1.0 -lgobject-2.0 -lglib-2.0
 
 INCLUDEPATH += $$PWD/sources/include \
     $$SDK_ROOT/3rdparty/uthash/src/ \
@@ -66,13 +74,16 @@ INCLUDEPATH += $$PWD/sources/include \
     $$SDK_ROOT/dap-sdk/net/server/http_server/http_client/include/ \
     $$SDK_ROOT/dap-sdk/net/client/include/ \
     $$SDK_ROOT/dap-sdk/crypto/src/ \
+    $$SDK_ROOT/dap-sdk/global-db/include/ \
     $$SDK_ROOT/modules/common/include/ \
     $$SDK_ROOT/modules/net/srv/include/ \
     $$SDK_ROOT/modules/net/include/ \
     $$SDK_ROOT/modules/global-db/include/ \
     $$SDK_ROOT/modules/chain/include/ \
-    $$SDK_ROOT/modules/wallet/include/
-
+    $$SDK_ROOT/modules/wallet/include/ \
+    /usr/include/glib-2.0/ \
+    /usr/lib/x86_64-linux-gnu/glib-2.0/include/ \
+    /usr/include/gstreamer-1.0/ \
 
 # Sources itself
 HEADERS += $$PWD/source/include/avrestream.h	\
@@ -102,3 +113,5 @@ SOURCES += $$PWD/sources/avrestream.c \
     $$PWD/sources/avrs_cli.c \
     $$PWD/sources/avrs_content.c \
     $$PWD/sources/avrs_session.c
+
+LIBS    += -lgstapp-1.0 -lgstbase-1.0 -lgstreamer-1.0 -lgobject-2.0 -lglib-2.0

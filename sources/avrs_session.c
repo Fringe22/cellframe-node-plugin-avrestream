@@ -65,7 +65,7 @@ avrs_session_t * avrs_session_open(avrs_ch_t * a_avrs_ch, dap_hash_fast_t * a_se
     l_session->ch_uuid = a_avrs_ch->ch->uuid;
     l_session->ch_worker_id = a_avrs_ch->ch->stream_worker->worker->id;
 
-    memcpy(&l_session->id, a_session_id, sizeof(l_session->id) );
+    l_session->id = *a_session_id;
 
     l_session->cluster_id_size_max = 0x0f;
     l_session->cluster = DAP_NEW_Z_SIZE(avrs_cluster_t*,sizeof(avrs_cluster_t*)* l_session->cluster_id_size_max);
@@ -132,16 +132,13 @@ int avrs_session_content_in_data(avrs_session_t *a_session, avrs_session_content
 
     int l_ret = avrs_content_data_push_pipeline(a_session_content->content, a_flow_id, a_data, a_data_size);
 
-    if(l_ret != 0 ){
-        log_it(L_ERROR, "[avrs:%p] Can't push data in GST pipeline, code %d", a_session, l_ret);
+    if (l_ret )
+        return  log_it(L_ERROR, "[avrs:%p] Can't push data in GST pipeline, code %d", a_session, l_ret), l_ret;
         return l_ret;
-    }
 
-    l_ret = avrs_content_data_push_sessions_out_mt(a_session_content->content, a_flow_id, a_data, a_data_size);
 
-    if(l_ret != 0 ){
+    if ( l_ret = avrs_content_data_push_sessions_out_mt(a_session_content->content, a_flow_id, a_data, a_data_size) )
         log_it(L_ERROR, "[avrs:%p] Can't push data in GST pipeline, code %d", a_session, l_ret);
-    }
 
     return l_ret;
 }

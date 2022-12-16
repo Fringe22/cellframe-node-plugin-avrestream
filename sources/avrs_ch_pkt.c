@@ -21,15 +21,18 @@
  along with any AVReStream based project.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-#include <dap_tsd.h>
+
 #include <stdint.h>
 
-#include <dap_common.h>
-#include <dap_stream_ch_pkt.h>
-#include <dap_stream_worker.h>
+#include "dap_common.h"
+#include "dap_stream_ch_pkt.h"
+#include "dap_stream_worker.h"
+#include "dap_tsd.h"
+#include "dap_events_socket.h"
+
 #include "avrs.h"
 #include "avrs_ch_pkt.h"
-#include "dap_events_socket.h"
+
 
 #define LOG_TAG "avrs_ch_pkt"
 

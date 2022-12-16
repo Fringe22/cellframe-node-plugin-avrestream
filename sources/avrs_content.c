@@ -42,7 +42,6 @@
 #include <dap_context.h>
 #include <dap_stream_worker.h>
 #include <dap_worker.h>
-
 #include <dap_events.h>
 
 #include "avrs_ch.h"
@@ -706,7 +705,10 @@ int avrs_content_data_push_pipeline( avrs_content_t * a_content, uint8_t a_flow_
     // Process attached GST pipeline (if present)
     GstAppSrc * l_app_src = PVT(a_content)->in.app_src[a_flow_id];
     if(l_app_src){
-        GstBuffer * l_buffer = gst_buffer_new_memdup(a_data,a_data_size);
+
+        GstBuffer * l_buffer = NULL;    // @RRL gst_buffer_new_memdup(a_data,a_data_size);
+        assert (l_buffer);
+
         GstFlowReturn l_ret = gst_app_src_push_buffer(l_app_src, l_buffer);
         gst_buffer_unref(l_buffer);
         if( l_ret != GST_FLOW_OK)

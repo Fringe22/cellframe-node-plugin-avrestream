@@ -21,8 +21,8 @@
  along with any AVReStream based project.  If not, see <http://www.gnu.org/licenses/>.
 */
 #pragma once
-#include <dap_common.h>
-#include <dap_hash.h>
+#include "dap_common.h"
+#include "dap_hash.h"
 
 // Role in cluster, could be combination of different roles at same time
 typedef uint16_t avrs_role_t;
