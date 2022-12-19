@@ -40,29 +40,32 @@ typedef struct avrs_cluster_member_addr{
     dap_chain_node_addr_t node_addr;
 } DAP_ALIGN_PACKED avrs_cluster_member_addr_t; // Member ID
 
+#define AVRS_CLUSTER_MEMBER_AVATAR_SIZE_MAX 1024*100
+#define AVRS_CLUSTER_MEMBER_INFO_STRING_SIZE_MAX 63
+
 typedef struct avrs_cluster_member
 {
-    dap_hash_fast_t id; // Based on its pkey hash
-    avrs_cluster_t *cluster;
-    avrs_cluster_member_addr_t addr; // Member addr
+    dap_hash_fast_t     id;             // Based on its pkey hash
+    avrs_cluster_t      *cluster;
+    avrs_cluster_member_addr_t addr;    // Member addr
     avrs_role_t role;
 
     struct {
-        char * name;
-        char * name_display;
-        char * name_second;
-        char * surname;
-        char * patronim;
-        char * title;
-        char * status;
-        byte_t * avatar;
+        char    name [ AVRS_CLUSTER_MEMBER_INFO_STRING_SIZE_MAX  + 1];
+        char    name_display[AVRS_CLUSTER_MEMBER_INFO_STRING_SIZE_MAX + 1];
+        char    name_second[AVRS_CLUSTER_MEMBER_INFO_STRING_SIZE_MAX + 1];
+        char    surname[AVRS_CLUSTER_MEMBER_INFO_STRING_SIZE_MAX + 1];
+        char    patronim[AVRS_CLUSTER_MEMBER_INFO_STRING_SIZE_MAX + 1];
+        char    title[AVRS_CLUSTER_MEMBER_INFO_STRING_SIZE_MAX + 1];
+        char    status[AVRS_CLUSTER_MEMBER_INFO_STRING_SIZE_MAX + 1];
+
+        ssize_t avatar_sz;
+        byte_t  *avatar;
     } info;
 
     UT_hash_handle hh;
 } avrs_cluster_member_t;
 
-#define AVRS_CLUSTER_MEMBER_AVATAR_SIZE_MAX 1024*100
-#define AVRS_CLUSTER_MEMBER_INFO_STRING_SIZE_MAX 64
 
 typedef struct avrs_cluster_member_hh
 {
